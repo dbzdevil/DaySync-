@@ -456,54 +456,61 @@ export function MasterGroupCard({
         draggable={canReorderMaster && !addingOpen}
         onDragStart={handleMasterDragStart}
         onDragEnd={onDragMasterEnd}
-        className="group flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/[0.08]"
+        className="group flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.08]"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {canReorderMaster && (
             <button
               type="button"
               onKeyDown={handleMasterKeyDown}
               aria-label={`Drag to reorder master '${master.name}'`}
               title="Drag or press Up/Down arrow keys to reorder Master"
-              className="p-1 -ml-1 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.07] cursor-grab active:cursor-grabbing transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 shrink-0"
+              className="hidden lg:inline-flex p-1 -ml-1 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.07] cursor-grab active:cursor-grabbing transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 shrink-0"
             >
               <GripVertical className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
-          <h2 className="font-display text-[17px] font-bold tracking-tight text-white truncate">
-            {master.name}
-          </h2>
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-mono tabular-nums whitespace-nowrap shrink-0">
-            <span>
-              {totalInMaster} {totalInMaster === 1 ? 'email' : 'emails'}
-            </span>
-            {readyCount > 0 && (
-              <>
-                <span aria-hidden="true" className="text-slate-600">
-                  ·
-                </span>
-                <span className="text-emerald-300 font-semibold">{readyCount} ready</span>
-              </>
-            )}
-            {limitEndAccounts.length > 0 && (
-              <>
-                <span aria-hidden="true" className="text-slate-600">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setLimitEndOpen((prev) => !prev)}
-                  title="Show or hide Limit End emails in this Master"
-                  className="text-rose-300 hover:text-rose-200 font-medium underline-offset-2 hover:underline cursor-pointer"
-                >
-                  {limitEndAccounts.length} limit end
-                </button>
-              </>
-            )}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
+            <h2 className="font-display text-[15.5px] sm:text-[17px] font-bold tracking-tight text-white truncate">
+              {master.name}
+            </h2>
+            <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums min-w-0 overflow-hidden">
+              <span className="whitespace-nowrap shrink-0">
+                {totalInMaster} {totalInMaster === 1 ? 'email' : 'emails'}
+              </span>
+              {readyCount > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">
+                    ·
+                  </span>
+                  <span className="text-emerald-300 font-semibold whitespace-nowrap shrink-0">
+                    {readyCount} ready
+                  </span>
+                </>
+              )}
+              {limitEndAccounts.length > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLimitEndOpen((prev) => !prev)}
+                    title="Show or hide Limit End emails in this Master"
+                    className="text-rose-300 hover:text-rose-200 font-medium underline-offset-2 hover:underline cursor-pointer truncate"
+                  >
+                    <span className="sm:hidden">{limitEndAccounts.length} limit</span>
+                    <span className="hidden sm:inline">
+                      {limitEndAccounts.length} limit end
+                    </span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
           {activeAccounts.length >= 2 && (
             <button
               type="button"
@@ -511,21 +518,23 @@ export function MasterGroupCard({
               aria-pressed={linkModeActive}
               aria-label={`Link emails in '${master.name}'`}
               title="Link 2 emails together in the same color"
-              className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-xl border transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-cyan-400 cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 h-7 sm:h-8 text-xs font-medium rounded-lg sm:rounded-xl transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-cyan-400 cursor-pointer ${
                 linkModeActive
-                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                  : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.1] text-slate-300 hover:text-white'
+                  ? 'px-2 sm:px-3 bg-cyan-500/20 border border-cyan-400/50 text-cyan-200'
+                  : 'w-7 sm:w-auto sm:px-3 text-slate-400 sm:text-slate-300 hover:text-white hover:bg-white/[0.07] sm:bg-white/[0.04] sm:hover:bg-white/[0.09] sm:border sm:border-white/[0.1]'
               }`}
             >
-              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{linkModeActive ? 'Linking' : 'Link'}</span>
+              <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className={linkModeActive ? 'inline' : 'hidden sm:inline'}>
+                {linkModeActive ? 'Linking' : 'Link'}
+              </span>
             </button>
           )}
           <button
             type="button"
             onClick={() => onRenameMaster(master)}
             aria-label={`Rename master '${master.name}'`}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07] transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer"
+            className="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07] transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -533,7 +542,7 @@ export function MasterGroupCard({
             type="button"
             onClick={() => onDeleteMaster(master.id)}
             aria-label={`Delete master '${master.name}'`}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer"
+            className="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -541,7 +550,7 @@ export function MasterGroupCard({
             type="button"
             onClick={() => (addingOpen ? setAddingOpen(false) : openInlineAdd())}
             aria-label={`Add email to '${master.name}'`}
-            className="ml-1 inline-flex items-center gap-1.5 h-8 px-3.5 text-xs font-semibold text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer"
+            className="ml-1 inline-flex items-center gap-1 sm:gap-1.5 h-8 px-2.5 sm:px-3.5 text-xs font-semibold text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer"
           >
             {addingOpen ? (
               <>
@@ -551,7 +560,8 @@ export function MasterGroupCard({
             ) : (
               <>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add Email</span>
+                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">Add Email</span>
               </>
             )}
           </button>
@@ -770,15 +780,15 @@ export function MasterGroupCard({
                   isLastRow ? 'rounded-b-2xl' : ''
                 } ${rowSurfaceClass} ${isDraggingRow ? 'opacity-45' : ''}`}
               >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  {/* Left: Grip + Red Mark + Clean 2-Line Identity Stack (Zero Truncation Crushing) */}
-                  <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+                  {/* Left: Grip (Desktop) + Red Mark + Clean 2-Line Identity Stack + Mobile Top-Right Timer */}
+                  <div className="flex items-start lg:items-center gap-2.5 min-w-0 flex-1">
                     <button
                       type="button"
                       onKeyDown={(e) => handleAccountKeyDown(e, account.id)}
                       aria-label={`Drag to reorder '${account.email}'`}
                       title="Drag or press Up/Down arrow keys to reorder"
-                      className="mt-0.5 sm:mt-0 p-1 -ml-1 rounded-md text-slate-600 hover:text-slate-200 hover:bg-white/[0.07] cursor-grab active:cursor-grabbing transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 shrink-0"
+                      className="hidden lg:inline-flex p-1 -ml-1 rounded-md text-slate-600 hover:text-slate-200 hover:bg-white/[0.07] cursor-grab active:cursor-grabbing transition-colors focus-visible:outline-2 focus-visible:outline-indigo-400 shrink-0"
                     >
                       <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -794,7 +804,7 @@ export function MasterGroupCard({
                           : 'Tick to mark red & move to bottom'
                       }
                       aria-label={`Mark '${account.email}' red and move to bottom`}
-                      className="mt-0.5 sm:mt-0 h-5 w-5 flex items-center justify-center rounded-md hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-rose-400 cursor-pointer"
+                      className="mt-0.5 lg:mt-0 h-5 w-5 flex items-center justify-center rounded-md hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-rose-400 cursor-pointer"
                     >
                       <span
                         className={`h-4 w-4 rounded-[5px] border flex items-center justify-center transition-all ${
@@ -810,29 +820,65 @@ export function MasterGroupCard({
                     </button>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {linkStyle && (
-                          <span
-                            aria-hidden="true"
-                            className={`h-2 w-2 rounded-full shrink-0 ${linkStyle.dot}`}
-                          />
-                        )}
-                        <p
-                          className={`text-[14.5px] font-semibold leading-snug truncate ${
-                            isRowRed ? 'text-rose-50' : 'text-white'
-                          }`}
-                        >
-                          {account.taskName}
-                        </p>
+                      {/* Row 1: Task Name + Mobile Live Countdown / Limit Reset */}
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {linkStyle && (
+                            <span
+                              aria-hidden="true"
+                              className={`h-2 w-2 rounded-full shrink-0 ${linkStyle.dot}`}
+                            />
+                          )}
+                          <p
+                            className={`text-[14px] sm:text-[14.5px] font-semibold leading-snug truncate ${
+                              isRowRed ? 'text-rose-50' : 'text-white'
+                            }`}
+                          >
+                            {account.taskName}
+                          </p>
+                        </div>
+
+                        {/* Mobile-only Live Countdown / Limit Reset right beside Task Name */}
+                        <div className="lg:hidden flex items-center shrink-0">
+                          {status === 'reset_ready' ? (
+                            <button
+                              type="button"
+                              onClick={() => onDismissResetReady(account.id)}
+                              title={`Click to dismiss Limit Reset · Next reset in ${countdown}`}
+                              aria-label={`Dismiss Limit Reset for '${account.email}'`}
+                              className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-[11px] font-semibold text-emerald-200 active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3 w-3 text-emerald-300 shrink-0" aria-hidden="true" />
+                              <span>Limit Reset</span>
+                            </button>
+                          ) : status === 'due_soon' ? (
+                            <span
+                              title={fullClockTitle}
+                              className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-amber-300 tabular-nums whitespace-nowrap"
+                            >
+                              <Clock className="h-3 w-3 text-amber-300 shrink-0" aria-hidden="true" />
+                              <span>{countdown}</span>
+                            </span>
+                          ) : (
+                            <span
+                              title={fullClockTitle}
+                              className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-emerald-300/90 tabular-nums whitespace-nowrap"
+                            >
+                              <Timer className="h-3 w-3 text-emerald-400/80 shrink-0" aria-hidden="true" />
+                              <span>{countdown}</span>
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                      {/* Row 2: Click-to-Copy Email + Clean IST Clock (No dangling dot!) */}
+                      <div className="mt-0.5 flex items-center justify-between lg:justify-start gap-2 text-xs">
                         <button
                           type="button"
                           onClick={() => handleCopy(account)}
                           title="Click to copy email"
                           aria-label={`Copy email '${account.email}'`}
-                          className={`inline-flex items-center gap-1.5 text-left font-mono text-[12px] transition-colors min-w-0 max-w-full rounded focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 text-left font-mono text-[11.5px] sm:text-[12px] transition-colors min-w-0 rounded focus-visible:outline-2 focus-visible:outline-indigo-400 cursor-pointer ${
                             isRowRed
                               ? 'text-rose-200/90 hover:text-white'
                               : 'text-slate-400 hover:text-slate-100'
@@ -849,163 +895,170 @@ export function MasterGroupCard({
                           )}
                         </button>
 
-                        <span aria-hidden="true" className="text-slate-600">
+                        <span aria-hidden="true" className="hidden lg:inline text-slate-600">
                           ·
                         </span>
 
                         <span
                           title={fullClockTitle}
-                          className="font-mono text-[11.5px] text-slate-500 tabular-nums whitespace-nowrap"
+                          className="font-mono text-[11px] sm:text-[11.5px] text-slate-500 tabular-nums whitespace-nowrap shrink-0"
                         >
-                          Daily {fixedDailyClock} IST
+                          <span className="hidden lg:inline">Daily </span>
+                          {fixedDailyClock}
+                          <span className="hidden sm:inline"> IST</span>
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Right: Clean Single-Line Status, Countdown, Task Sync & Row Tools */}
-                  <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 sm:gap-2.5 shrink-0 pl-7 lg:pl-0">
-                    {linkModeActive && (
-                      <button
-                        type="button"
-                        onClick={() => handlePickLinkCandidate(account.id)}
-                        aria-label={
-                          isSelectedAsLinkSource
-                            ? `Selected '${account.email}' for linking`
-                            : linkSourceId
-                              ? `Link '${account.email}' with selected email`
-                              : `Select '${account.email}' as first email to link`
+                  {/* Row 3 (Mobile) / Right (Desktop): Single Balanced Action Strip — Zero Orphan Rows */}
+                  <div className="flex items-center justify-between lg:justify-end gap-1.5 sm:gap-2.5 shrink-0 pt-2.5 border-t border-white/[0.06] lg:border-t-0 lg:pt-0">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                      {linkModeActive && (
+                        <button
+                          type="button"
+                          onClick={() => handlePickLinkCandidate(account.id)}
+                          aria-label={
+                            isSelectedAsLinkSource
+                              ? `Selected '${account.email}' for linking`
+                              : linkSourceId
+                                ? `Link '${account.email}' with selected email`
+                                : `Select '${account.email}' as first email to link`
+                          }
+                          className={`inline-flex items-center gap-1 h-7 px-2 sm:px-2.5 rounded-lg border text-[11.5px] sm:text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                            isSelectedAsLinkSource
+                              ? 'bg-cyan-500/30 border-cyan-300 text-white'
+                              : 'bg-white/[0.08] hover:bg-cyan-500/20 border-cyan-400/45 text-cyan-200 hover:text-white'
+                          }`}
+                        >
+                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {isSelectedAsLinkSource
+                              ? 'Selected'
+                              : linkSourceId
+                                ? 'Link here'
+                                : 'Select'}
+                          </span>
+                        </button>
+                      )}
+
+                      {/* Assignment Status Dropdown */}
+                      <select
+                        aria-label={`Assignment status for '${account.email}'`}
+                        value={currentAssignment}
+                        onChange={(e) =>
+                          onChangeAssignment(account.id, e.target.value as AssignmentStatus)
                         }
-                        className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                          isSelectedAsLinkSource
-                            ? 'bg-cyan-500/30 border-cyan-300 text-white'
-                            : 'bg-white/[0.08] hover:bg-cyan-500/20 border-cyan-400/45 text-cyan-200 hover:text-white'
+                        className={`h-7 px-2 sm:px-2.5 text-[11.5px] sm:text-xs font-medium rounded-lg border focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer transition-colors ${
+                          currentAssignment === 'assigned'
+                            ? 'bg-indigo-500/12 text-indigo-200 border-indigo-400/30'
+                            : currentAssignment === 'done'
+                              ? 'bg-emerald-500/12 text-emerald-200 border-emerald-400/30'
+                              : currentAssignment === 'limit_end'
+                                ? 'bg-rose-500/25 text-rose-100 border-rose-400/55'
+                                : 'bg-white/[0.05] text-slate-300 border-white/[0.12]'
                         }`}
                       >
-                        <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {isSelectedAsLinkSource
-                            ? 'Selected'
-                            : linkSourceId
-                              ? 'Link here'
-                              : 'Select'}
-                        </span>
-                      </button>
-                    )}
+                        <option value="assigned" className="bg-[#181B26] text-slate-100">
+                          Assigned
+                        </option>
+                        <option value="none" className="bg-[#181B26] text-slate-100">
+                          No
+                        </option>
+                        <option value="done" className="bg-[#181B26] text-slate-100">
+                          Done
+                        </option>
+                        <option value="limit_end" className="bg-[#181B26] text-rose-200">
+                          Limit End
+                        </option>
+                      </select>
 
-                    {/* Assignment Status Dropdown */}
-                    <select
-                      aria-label={`Assignment status for '${account.email}'`}
-                      value={currentAssignment}
-                      onChange={(e) =>
-                        onChangeAssignment(account.id, e.target.value as AssignmentStatus)
-                      }
-                      className={`h-7 px-2.5 text-xs font-medium rounded-lg border focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer transition-colors ${
-                        currentAssignment === 'assigned'
-                          ? 'bg-indigo-500/12 text-indigo-200 border-indigo-400/30'
-                          : currentAssignment === 'done'
-                            ? 'bg-emerald-500/12 text-emerald-200 border-emerald-400/30'
-                            : currentAssignment === 'limit_end'
-                              ? 'bg-rose-500/25 text-rose-100 border-rose-400/55'
-                              : 'bg-white/[0.05] text-slate-300 border-white/[0.12]'
-                      }`}
-                    >
-                      <option value="assigned" className="bg-[#181B26] text-slate-100">
-                        Assigned
-                      </option>
-                      <option value="none" className="bg-[#181B26] text-slate-100">
-                        No
-                      </option>
-                      <option value="done" className="bg-[#181B26] text-slate-100">
-                        Done
-                      </option>
-                      <option value="limit_end" className="bg-[#181B26] text-rose-200">
-                        Limit End
-                      </option>
-                    </select>
-
-                    {/* Refined Live Countdown / Clickable Limit Reset */}
-                    <div className="flex items-center gap-2 min-w-[110px] justify-end">
-                      {status === 'reset_ready' ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onDismissResetReady(account.id)}
-                            title={`Click to dismiss Limit Reset · Next reset in ${countdown}`}
-                            aria-label={`Dismiss Limit Reset for '${account.email}'`}
-                            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-semibold text-emerald-200 active:scale-95 transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-300"
-                          >
-                            <CheckCircle2
-                              className="h-3.5 w-3.5 text-emerald-300 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>Limit Reset</span>
-                          </button>
+                      {/* Desktop-only Live Countdown / Clickable Limit Reset */}
+                      <div className="hidden lg:flex items-center gap-2 min-w-[110px] justify-end">
+                        {status === 'reset_ready' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onDismissResetReady(account.id)}
+                              title={`Click to dismiss Limit Reset · Next reset in ${countdown}`}
+                              aria-label={`Dismiss Limit Reset for '${account.email}'`}
+                              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-semibold text-emerald-200 active:scale-95 transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-300"
+                            >
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 text-emerald-300 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>Limit Reset</span>
+                            </button>
+                            <span
+                              title={`Next daily reset in ${countdown}`}
+                              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-slate-400 tabular-nums whitespace-nowrap"
+                            >
+                              <Timer className="h-3 w-3 text-slate-500 shrink-0" aria-hidden="true" />
+                              <span>{countdown}</span>
+                            </span>
+                          </>
+                        ) : status === 'due_soon' ? (
                           <span
-                            title={`Next daily reset in ${countdown}`}
-                            className="hidden sm:inline-flex items-center gap-1 font-mono text-[11.5px] text-slate-400 tabular-nums whitespace-nowrap"
+                            title={fullClockTitle}
+                            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-amber-300 tabular-nums whitespace-nowrap"
                           >
-                            <Timer className="h-3 w-3 text-slate-500 shrink-0" aria-hidden="true" />
+                            <Clock className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
                             <span>{countdown}</span>
                           </span>
-                        </>
-                      ) : status === 'due_soon' ? (
-                        <span
-                          title={fullClockTitle}
-                          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-amber-300 tabular-nums whitespace-nowrap"
+                        ) : (
+                          <span
+                            title={fullClockTitle}
+                            className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-emerald-300/90 tabular-nums whitespace-nowrap"
+                          >
+                            <Timer className="h-3.5 w-3.5 text-emerald-400/80 shrink-0" aria-hidden="true" />
+                            <span>{countdown}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Bi-Directional Task Sync Button */}
+                      {onSendToTasks && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isLinkedToTask && onFocusLinkedTaskByEmail) {
+                              onFocusLinkedTaskByEmail(account.email);
+                            } else {
+                              onSendToTasks(account, master.name);
+                            }
+                          }}
+                          title={
+                            isLinkedToTask
+                              ? `Synced in Daily Tasks — click to jump to task for ${account.email}`
+                              : `Load '${account.email}' into Quick add with auto-filled reset time`
+                          }
+                          aria-label={
+                            isLinkedToTask
+                              ? `Synced in Tasks — view task for '${account.email}'`
+                              : `Load '${account.email}' into Quick add`
+                          }
+                          className={`inline-flex items-center gap-1 sm:gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg border text-[11.5px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-indigo-400 ${
+                            isLinkedToTask
+                              ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/22'
+                              : 'bg-indigo-500/12 border-indigo-400/30 text-indigo-200 hover:bg-indigo-500/25 hover:text-white'
+                          }`}
                         >
-                          <Clock className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                          <span>{countdown}</span>
-                        </span>
-                      ) : (
-                        <span
-                          title={fullClockTitle}
-                          className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-emerald-300/90 tabular-nums whitespace-nowrap"
-                        >
-                          <Timer className="h-3.5 w-3.5 text-emerald-400/80 shrink-0" aria-hidden="true" />
-                          <span>{countdown}</span>
-                        </span>
+                          {isLinkedToTask ? (
+                            <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="sm:hidden">{isLinkedToTask ? 'Synced' : 'Tasks'}</span>
+                          <span className="hidden sm:inline">
+                            {isLinkedToTask ? 'In Tasks' : 'To Tasks'}
+                          </span>
+                        </button>
                       )}
                     </div>
 
-                    {/* Bi-Directional Task Sync Button: Jump to Linked Task OR Send to Today */}
-                    {onSendToTasks && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isLinkedToTask && onFocusLinkedTaskByEmail) {
-                            onFocusLinkedTaskByEmail(account.email);
-                          } else {
-                            onSendToTasks(account, master.name);
-                          }
-                        }}
-                        title={
-                          isLinkedToTask
-                            ? `Synced in Daily Tasks — click to jump to task for ${account.email}`
-                            : `Load '${account.email}' into Quick add with auto-filled reset time`
-                        }
-                        aria-label={
-                          isLinkedToTask
-                            ? `Synced in Tasks — view task for '${account.email}'`
-                            : `Load '${account.email}' into Quick add`
-                        }
-                        className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-indigo-400 ${
-                          isLinkedToTask
-                            ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/22'
-                            : 'bg-indigo-500/12 border-indigo-400/30 text-indigo-200 hover:bg-indigo-500/25 hover:text-white'
-                        }`}
-                      >
-                        {isLinkedToTask ? (
-                          <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{isLinkedToTask ? 'In Tasks' : 'To Tasks'}</span>
-                      </button>
-                    )}
-
-                    {/* Compact Secondary Row Tools */}
-                    <div className="flex items-center gap-0.5 pl-1 border-l border-white/[0.08]">
+                    {/* Compact Secondary Row Tools — Right-Aligned on Single Footer Row */}
+                    <div className="flex items-center gap-0.5 shrink-0 lg:pl-1 lg:border-l lg:border-white/[0.08]">
                       {(() => {
                         const renewLabel = account.renewAt
                           ? formatRenewDateLabel(account.renewAt, nowMs)
@@ -1031,7 +1084,7 @@ export function MasterGroupCard({
                                 ? 'h-6 px-1.5 border bg-amber-500/16 border-amber-400/40 text-amber-200 hover:bg-amber-500/25 text-[10.5px] font-mono tabular-nums'
                                 : isRenewEditorOpen
                                   ? 'p-1.5 text-amber-200 bg-amber-500/18'
-                                  : 'p-1.5 text-slate-500 hover:text-amber-300 hover:bg-amber-500/10'
+                                  : 'p-1.5 text-slate-400 hover:text-amber-300 hover:bg-amber-500/10'
                             }`}
                           >
                             <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1095,7 +1148,7 @@ export function MasterGroupCard({
                             onClick={() => startLinkingFromAccount(account.id)}
                             title="Link this email with another email in this Master"
                             aria-label={`Link '${account.email}' with another email`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                            className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                           >
                             <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1106,7 +1159,7 @@ export function MasterGroupCard({
                         type="button"
                         onClick={() => onEditAccount(account)}
                         aria-label={`Edit '${account.email}'`}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -1115,7 +1168,7 @@ export function MasterGroupCard({
                         type="button"
                         onClick={() => onDeleteAccount(account.id)}
                         aria-label={`Delete '${account.email}'`}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -1197,31 +1250,37 @@ export function MasterGroupCard({
             onClick={() => setLimitEndOpen((prev) => !prev)}
             aria-expanded={limitEndExpanded}
             aria-controls={`master-limit-end-list-${master.id}`}
-            className="w-full flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-3 text-left bg-rose-500/[0.08] hover:bg-rose-500/[0.13] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-rose-400"
+            className="w-full flex items-center justify-between gap-2 px-4 sm:px-6 py-3 text-left bg-rose-500/[0.08] hover:bg-rose-500/[0.13] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-rose-400"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <span className="w-6 h-6 rounded-lg bg-rose-500/20 border border-rose-400/35 text-rose-300 flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
-              <span className="text-[13px] font-semibold text-rose-100">Limit End</span>
-              <span className="text-xs font-mono tabular-nums text-rose-200/85">
+              <span className="text-[13px] font-semibold text-rose-100 whitespace-nowrap shrink-0">
+                Limit End
+              </span>
+              <span className="text-xs font-mono tabular-nums text-rose-200/85 whitespace-nowrap shrink-0">
                 {limitEndAccounts.length}{' '}
                 {limitEndAccounts.length === 1 ? 'email' : 'emails'}
               </span>
               {limitEndReadyCount > 0 && (
-                <span className="text-xs font-mono tabular-nums text-emerald-300 font-semibold">
+                <span className="text-xs font-mono tabular-nums text-emerald-300 font-semibold whitespace-nowrap shrink-0">
                   · {limitEndReadyCount} ready
                 </span>
               )}
               {earliestLimitEndRenewIso && (
-                <span className="text-xs font-mono tabular-nums text-amber-200/90 font-medium">
-                  · Next renew {formatRenewDateLabel(earliestLimitEndRenewIso, nowMs)}
+                <span className="text-xs font-mono tabular-nums text-amber-200/90 font-medium truncate">
+                  · <span className="hidden sm:inline">Next renew </span>
+                  {formatRenewDateLabel(earliestLimitEndRenewIso, nowMs)}
                 </span>
               )}
             </div>
 
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-200/90 shrink-0">
-              <span>{limitEndExpanded ? 'Hide' : 'Click to view'}</span>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-200/90 whitespace-nowrap shrink-0">
+              <span className="sm:hidden">{limitEndExpanded ? 'Hide' : 'View'}</span>
+              <span className="hidden sm:inline">
+                {limitEndExpanded ? 'Hide' : 'Click to view'}
+              </span>
               <ChevronDown
                 className={`w-4 h-4 transition-transform duration-150 ${
                   limitEndExpanded ? 'rotate-180' : ''
@@ -1258,25 +1317,56 @@ export function MasterGroupCard({
                     data-assignment="limit_end"
                     className="group/row relative bg-rose-600/[0.11] hover:bg-rose-600/[0.17] transition-colors"
                   >
-                    <div className="px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                      {/* Left: Task Name + Click-to-Copy Email + Fixed IST Clock */}
+                    <div className="px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+                      {/* Left: Task Name + Mobile Top-Right Timer + Click-to-Copy Email & IST Clock */}
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <p className="text-[14px] font-semibold text-rose-100 truncate leading-snug">
-                            {account.taskName}
-                          </p>
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <p className="text-[14px] font-semibold text-rose-100 truncate leading-snug">
+                              {account.taskName}
+                            </p>
+                          </div>
+
+                          {/* Mobile-only Countdown / Limit Reset */}
+                          <div className="lg:hidden flex items-center shrink-0">
+                            {status === 'reset_ready' ? (
+                              <button
+                                type="button"
+                                onClick={() => onDismissResetReady(account.id)}
+                                title="Click to mark as used / clear Limit Reset"
+                                className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                <span>Limit Reset</span>
+                              </button>
+                            ) : (
+                              <span
+                                title={`Next daily reset: ${formatIstClockDateTime(
+                                  account.resetAt,
+                                  nowMs
+                                )}`}
+                                className="inline-flex items-center gap-1 font-mono text-[12px] font-medium tabular-nums text-emerald-300 whitespace-nowrap"
+                              >
+                                <Timer
+                                  className="h-3 w-3 text-emerald-400/80"
+                                  aria-hidden="true"
+                                />
+                                <span>{countdown}</span>
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="mt-1 pl-3.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                        <div className="mt-1 pl-3.5 flex items-center justify-between lg:justify-start gap-2 text-xs">
                           <button
                             type="button"
                             onClick={() => handleCopy(account)}
                             title="Click to copy email"
-                            className={`inline-flex items-center gap-1.5 font-mono truncate max-w-full transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 font-mono text-[11.5px] sm:text-xs truncate min-w-0 transition-colors cursor-pointer ${
                               isCopied
                                 ? 'text-emerald-300 font-medium'
                                 : 'text-rose-200/80 hover:text-white'
@@ -1291,116 +1381,126 @@ export function MasterGroupCard({
                             )}
                           </button>
 
-                          <span aria-hidden="true" className="text-rose-300/35">
+                          <span aria-hidden="true" className="hidden lg:inline text-rose-300/35">
                             ·
                           </span>
 
                           <span
                             title={fullClockTitle}
-                            className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-rose-200/65 whitespace-nowrap"
+                            className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-rose-200/65 whitespace-nowrap shrink-0"
                           >
-                            <Clock className="h-3 w-3 opacity-70" aria-hidden="true" />
-                            <span>Daily {fixedDailyClock} IST</span>
+                            <Clock className="hidden lg:inline h-3 w-3 opacity-70" aria-hidden="true" />
+                            <span>
+                              <span className="hidden lg:inline">Daily </span>
+                              {fixedDailyClock}
+                              <span className="hidden sm:inline"> IST</span>
+                            </span>
                           </span>
                         </div>
                       </div>
 
-                      {/* Right: Assignment (switch back to restore), Timer, To Tasks & Tools */}
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 lg:justify-end shrink-0">
-                        <select
-                          aria-label={`Work assignment status for '${account.email}'`}
-                          title="Change status to move back out of Limit End"
-                          value="limit_end"
-                          onChange={(e) =>
-                            onChangeAssignment(account.id, e.target.value as AssignmentStatus)
-                          }
-                          className="h-7 px-2.5 text-xs font-semibold rounded-lg border border-rose-400/55 bg-rose-500/20 text-rose-100 transition-colors cursor-pointer focus:outline-none focus:border-rose-300"
-                        >
-                          <option value="assigned" className="bg-[#181B26] text-slate-100">
-                            Assigned
-                          </option>
-                          <option value="none" className="bg-[#181B26] text-slate-100">
-                            No
-                          </option>
-                          <option value="done" className="bg-[#181B26] text-slate-100">
-                            Done
-                          </option>
-                          <option value="limit_end" className="bg-[#181B26] text-rose-200">
-                            Limit End
-                          </option>
-                        </select>
+                      {/* Row 3 (Mobile) / Right (Desktop): Single Balanced Footer Action Strip */}
+                      <div className="flex items-center justify-between lg:justify-end gap-1.5 sm:gap-2.5 shrink-0 pt-2.5 border-t border-rose-400/15 lg:border-t-0 lg:pt-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                          <select
+                            aria-label={`Work assignment status for '${account.email}'`}
+                            title="Change status to move back out of Limit End"
+                            value="limit_end"
+                            onChange={(e) =>
+                              onChangeAssignment(account.id, e.target.value as AssignmentStatus)
+                            }
+                            className="h-7 px-2 sm:px-2.5 text-[11.5px] sm:text-xs font-semibold rounded-lg border border-rose-400/55 bg-rose-500/20 text-rose-100 transition-colors cursor-pointer focus:outline-none focus:border-rose-300"
+                          >
+                            <option value="assigned" className="bg-[#181B26] text-slate-100">
+                              Assigned
+                            </option>
+                            <option value="none" className="bg-[#181B26] text-slate-100">
+                              No
+                            </option>
+                            <option value="done" className="bg-[#181B26] text-slate-100">
+                              Done
+                            </option>
+                            <option value="limit_end" className="bg-[#181B26] text-rose-200">
+                              Limit End
+                            </option>
+                          </select>
 
-                        <div className="flex items-center gap-2">
-                          {status === 'reset_ready' ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onDismissResetReady(account.id)}
-                                title="Click to mark as used / clear Limit Reset"
-                                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/40 text-emerald-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Limit Reset</span>
-                              </button>
+                          {/* Desktop-only Countdown / Limit Reset */}
+                          <div className="hidden lg:flex items-center gap-2">
+                            {status === 'reset_ready' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onDismissResetReady(account.id)}
+                                  title="Click to mark as used / clear Limit Reset"
+                                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/40 text-emerald-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Limit Reset</span>
+                                </button>
+                                <span
+                                  title={`Next daily reset: ${formatIstClockDateTime(
+                                    account.resetAt,
+                                    nowMs
+                                  )}`}
+                                  className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-rose-200/70 whitespace-nowrap"
+                                >
+                                  <Timer className="h-3 w-3 opacity-75" aria-hidden="true" />
+                                  <span>{countdown}</span>
+                                </span>
+                              </>
+                            ) : (
                               <span
                                 title={`Next daily reset: ${formatIstClockDateTime(
                                   account.resetAt,
                                   nowMs
                                 )}`}
-                                className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-rose-200/70 whitespace-nowrap"
+                                className="inline-flex items-center gap-1.5 h-7 px-2 font-mono text-xs font-medium tabular-nums text-emerald-300 whitespace-nowrap"
                               >
-                                <Timer className="h-3 w-3 opacity-75" aria-hidden="true" />
+                                <Timer
+                                  className="h-3.5 w-3.5 text-emerald-400/80"
+                                  aria-hidden="true"
+                                />
                                 <span>{countdown}</span>
                               </span>
-                            </>
-                          ) : (
-                            <span
-                              title={`Next daily reset: ${formatIstClockDateTime(
-                                account.resetAt,
-                                nowMs
-                              )}`}
-                              className="inline-flex items-center gap-1.5 h-7 px-2 font-mono text-xs font-medium tabular-nums text-emerald-300 whitespace-nowrap"
+                            )}
+                          </div>
+
+                          {onSendToTasks && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isLinkedToTask && onFocusLinkedTaskByEmail) {
+                                  onFocusLinkedTaskByEmail(account.email);
+                                } else {
+                                  onSendToTasks(account, master.name);
+                                }
+                              }}
+                              title={
+                                isLinkedToTask
+                                  ? `Synced in Daily Tasks — click to jump to task for ${account.email}`
+                                  : `Load '${account.email}' into Quick add with auto-filled reset time`
+                              }
+                              className={`inline-flex items-center gap-1 sm:gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg border text-[11.5px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                                isLinkedToTask
+                                  ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/22'
+                                  : 'bg-indigo-500/12 border-indigo-400/30 text-indigo-200 hover:bg-indigo-500/25 hover:text-white'
+                              }`}
                             >
-                              <Timer
-                                className="h-3.5 w-3.5 text-emerald-400/80"
-                                aria-hidden="true"
-                              />
-                              <span>{countdown}</span>
-                            </span>
+                              {isLinkedToTask ? (
+                                <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              ) : (
+                                <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              )}
+                              <span className="sm:hidden">{isLinkedToTask ? 'Synced' : 'Tasks'}</span>
+                              <span className="hidden sm:inline">
+                                {isLinkedToTask ? 'In Tasks' : 'To Tasks'}
+                              </span>
+                            </button>
                           )}
                         </div>
 
-                        {onSendToTasks && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isLinkedToTask && onFocusLinkedTaskByEmail) {
-                                onFocusLinkedTaskByEmail(account.email);
-                              } else {
-                                onSendToTasks(account, master.name);
-                              }
-                            }}
-                            title={
-                              isLinkedToTask
-                                ? `Synced in Daily Tasks — click to jump to task for ${account.email}`
-                                : `Load '${account.email}' into Quick add with auto-filled reset time`
-                            }
-                            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                              isLinkedToTask
-                                ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/22'
-                                : 'bg-indigo-500/12 border-indigo-400/30 text-indigo-200 hover:bg-indigo-500/25 hover:text-white'
-                            }`}
-                          >
-                            {isLinkedToTask ? (
-                              <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            )}
-                            <span>{isLinkedToTask ? 'In Tasks' : 'To Tasks'}</span>
-                          </button>
-                        )}
-
-                        <div className="flex items-center gap-0.5 pl-1 border-l border-rose-400/20">
+                        <div className="flex items-center gap-0.5 shrink-0 lg:pl-1 lg:border-l lg:border-rose-400/20">
                           {(() => {
                             const renewLabel = account.renewAt
                               ? formatRenewDateLabel(account.renewAt, nowMs)

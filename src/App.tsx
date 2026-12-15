@@ -53,6 +53,15 @@ import type {
   WorkspaceView,
 } from './types/task';
 import {
+  applyAppUpdateCleanly,
+  canAutoReloadSafely,
+  fetchLatestVersionManifest,
+  getCurrentAppVersion,
+  hasNewBuildVersion,
+  isUserActivelyEditing,
+  readLastReloadAttempt,
+} from './utils/autoUpdate';
+import {
   getBrowserNotificationPermission,
   requestBrowserNotificationPermission,
   type BrowserNotificationPermission,
@@ -221,6 +230,10 @@ export default function App() {
     message: string;
   } | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [pendingUpdateVersion, setPendingUpdateVersion] = useState<string | null>(null);
+  const [isAutoApplyingUpdate, setIsAutoApplyingUpdate] = useState(false);
+  const [isCheckingAppUpdate, setIsCheckingAppUpdate] = useState(false);
+  const [updateStatusMessage, setUpdateStatusMessage] = useState<string | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<BrowserNotificationPermission>(() => getBrowserNotificationPermission());
 
@@ -230,6 +243,10 @@ export default function App() {
   const undoTimerRef = useRef<number | null>(null);
   const copyToastTimerRef = useRef<number | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
+  const autoReloadTimerRef = useRef<number | null>(null);
+  const updateStatusTimerRef = useRef<number | null>(null);
+  const isCheckingUpdateRef = useRef(false);
+  const hasBlockingModalRef = useRef(false);
   const rowElementsRef = useRef<Map<string, HTMLLIElement>>(new Map());
   const visibleTasksRef = useRef<Task[]>([]);
   const tasksRef = useRef(tasks);
@@ -286,8 +303,150 @@ export default function App() {
       if (undoTimerRef.current) {
         window.clearTimeout(undoTimerRef.current);
       }
+      if (autoReloadTimerRef.current) {
+        window.clearTimeout(autoReloadTimerRef.current);
+      }
+      if (updateStatusTimerRef.current) {
+        window.clearTimeout(updateStatusTimerRef.current);
+      }
     };
   }, []);
+
+  const hasBlockingModalOpen =
+    notificationsOpen ||
+    accountModalOpen ||
+    masterModalOpen ||
+    syncModalOpen ||
+    commandPaletteOpen ||
+    visualStudioTaskId !== null;
+
+  useEffect(() => {
+    hasBlockingModalRef.current = hasBlockingModalOpen;
+  }, [hasBlockingModalOpen]);
+
+  const scheduleCleanAppReload = useCallback((targetVersion: string, delayMs = 1800) => {
+    if (autoReloadTimerRef.current) return;
+    setIsAutoApplyingUpdate(true);
+    autoReloadTimerRef.current = window.setTimeout(() => {
+      autoReloadTimerRef.current = null;
+      void applyAppUpdateCleanly(targetVersion);
+    }, delayMs);
+  }, []);
+
+  const checkForAppUpdate = useCallback(
+    async (options?: { manual?: boolean }) => {
+      if (isCheckingUpdateRef.current) return;
+      isCheckingUpdateRef.current = true;
+      if (options?.manual) {
+        setIsCheckingAppUpdate(true);
+      }
+
+      try {
+        const remote = await fetchLatestVersionManifest();
+        if (!remote) {
+          if (options?.manual) {
+            setUpdateStatusMessage('Could not reach server to check updates.');
+          }
+          return;
+        }
+
+        const currentVersion = getCurrentAppVersion();
+        if (hasNewBuildVersion(currentVersion, remote)) {
+          setPendingUpdateVersion(remote.version);
+          setUpdateStatusMessage('New version detected — ready to apply.');
+
+          const canReload = canAutoReloadSafely(
+            remote.version,
+            readLastReloadAttempt(),
+            Date.now()
+          );
+          const activelyEditing = isUserActivelyEditing(
+            document.activeElement,
+            hasBlockingModalRef.current
+          );
+
+          if (canReload && !activelyEditing) {
+            scheduleCleanAppReload(remote.version, 1800);
+          } else {
+            setIsAutoApplyingUpdate(false);
+          }
+        } else if (options?.manual) {
+          setUpdateStatusMessage("You're on the latest version.");
+          if (updateStatusTimerRef.current) {
+            window.clearTimeout(updateStatusTimerRef.current);
+          }
+          updateStatusTimerRef.current = window.setTimeout(() => {
+            setUpdateStatusMessage(null);
+          }, 5000);
+        }
+      } finally {
+        isCheckingUpdateRef.current = false;
+        if (options?.manual) {
+          setIsCheckingAppUpdate(false);
+        }
+      }
+    },
+    [scheduleCleanAppReload]
+  );
+
+  // Automatic push-to-update polling on load, tab return, reconnect, and every 60s
+  useEffect(() => {
+    const initialTimer = window.setTimeout(() => {
+      void checkForAppUpdate();
+    }, 4000);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkForAppUpdate();
+      }
+    }, 60_000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkForAppUpdate();
+      }
+    };
+    const handleWindowFocus = () => {
+      void checkForAppUpdate();
+    };
+    const handleOnline = () => {
+      void checkForAppUpdate();
+    };
+    const handleVitePreloadError = (event: Event) => {
+      event.preventDefault();
+      void applyAppUpdateCleanly(`preload-${Date.now()}`);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('vite:preloadError', handleVitePreloadError);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('vite:preloadError', handleVitePreloadError);
+    };
+  }, [checkForAppUpdate]);
+
+  // If a pushed update waited politely while a modal was open, auto-apply once closed & idle
+  useEffect(() => {
+    if (!pendingUpdateVersion || hasBlockingModalOpen || isAutoApplyingUpdate) return;
+    if (!canAutoReloadSafely(pendingUpdateVersion, readLastReloadAttempt(), Date.now())) {
+      return;
+    }
+
+    const deferTimer = window.setTimeout(() => {
+      if (!isUserActivelyEditing(document.activeElement, hasBlockingModalRef.current)) {
+        scheduleCleanAppReload(pendingUpdateVersion, 1200);
+      }
+    }, 1000);
+
+    return () => window.clearTimeout(deferTimer);
+  }, [pendingUpdateVersion, hasBlockingModalOpen, isAutoApplyingUpdate, scheduleCleanAppReload]);
 
   // 1-second unified live clock for IST countdowns, auto-resets, and task timers
   useEffect(() => {
@@ -1419,23 +1578,26 @@ export default function App() {
 
       {/* Main Content Workspace */}
       <main className="flex-1 min-w-0">
-        <div className="max-w-[1180px] mx-auto px-5 sm:px-8 lg:px-10 py-5 sm:py-8 pb-24 lg:pb-16 space-y-6">
-          {/* Mobile Top Bar */}
-          <div className="flex lg:hidden items-center justify-between pb-1">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-[10px] apple-app-badge flex items-center justify-center">
-                <Check className="w-4 h-4 text-white stroke-[2.75] relative z-10" aria-hidden="true" />
+        <div className="max-w-[1180px] mx-auto px-4 sm:px-8 lg:px-10 pt-0 sm:pt-0 lg:pt-8 pb-24 lg:pb-16 space-y-4 sm:space-y-6">
+          {/* Sleek Sticky Mobile Frosted Top Bar */}
+          <div
+            data-testid="mobile-top-bar"
+            className="flex lg:hidden items-center justify-between -mx-4 sm:-mx-8 px-4 sm:px-8 h-[52px] sticky top-0 z-30 apple-mobile-topbar"
+          >
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-[9px] apple-app-badge flex items-center justify-center">
+                <Check className="w-3.5 h-3.5 text-white stroke-[2.75] relative z-10" aria-hidden="true" />
               </span>
-              <span className="font-display text-lg font-bold tracking-tight bg-gradient-to-b from-white to-slate-200 bg-clip-text text-transparent">
+              <span className="font-display text-[17px] font-bold tracking-tight bg-gradient-to-b from-white to-slate-200 bg-clip-text text-transparent">
                 DayVault
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
                 aria-label="Open unified search"
-                className="w-10 h-10 inline-flex items-center justify-center text-slate-200 apple-btn-glass rounded-xl"
+                className="w-9 h-9 inline-flex items-center justify-center text-slate-200 apple-btn-glass rounded-xl active:scale-95 transition-transform"
               >
                 <Search className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1443,7 +1605,7 @@ export default function App() {
                 type="button"
                 onClick={openSyncBackupModal}
                 aria-label="Open Sync and Backup"
-                className="w-10 h-10 inline-flex items-center justify-center text-slate-200 apple-btn-glass rounded-xl"
+                className="w-9 h-9 inline-flex items-center justify-center text-slate-200 apple-btn-glass rounded-xl active:scale-95 transition-transform"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1591,12 +1753,12 @@ export default function App() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-6"
+              className="space-y-4 sm:space-y-6"
             >
               {/* Page Title Header */}
-              <header className="flex flex-wrap items-end justify-between gap-4">
+              <header className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm text-slate-400 font-normal flex items-center gap-2 min-h-[20px] whitespace-nowrap overflow-hidden">
+                  <p className="text-[12.5px] sm:text-sm text-slate-400 font-normal flex items-center gap-1.5 sm:gap-2 min-h-[18px] whitespace-nowrap overflow-hidden">
                     <span className="truncate">{todayFormatted}</span>
                     {totalReadyCount > 0 && (
                       <>
@@ -1606,9 +1768,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setHeaderAlertsOpen(true)}
-                          className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer shrink-0"
+                          className="inline-flex items-center gap-1 text-[11.5px] sm:text-xs font-mono font-medium text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer shrink-0"
                         >
-                          <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <KeyRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                           <span className="hidden sm:inline">
                             {totalReadyCount} Vault {totalReadyCount === 1 ? 'limit' : 'limits'} reset
                           </span>
@@ -1617,7 +1779,7 @@ export default function App() {
                       </>
                     )}
                   </p>
-                  <h1 className="mt-1 font-display text-3xl sm:text-[42px] font-bold tracking-tight bg-gradient-to-b from-white via-white to-slate-300 bg-clip-text text-transparent leading-tight">
+                  <h1 className="mt-0.5 sm:mt-1 font-display text-[28px] sm:text-[42px] font-bold tracking-tight bg-gradient-to-b from-white via-white to-slate-300 bg-clip-text text-transparent leading-tight">
                     {VIEW_HEADINGS[taskViewTab]}
                   </h1>
                 </div>
@@ -1649,10 +1811,11 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => focusQuickAdd()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white apple-btn-primary rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 text-[13px] sm:text-sm font-semibold text-white apple-btn-primary rounded-xl whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] cursor-pointer"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-                    <span>Add task</span>
+                    <span className="sm:hidden">Add</span>
+                    <span className="hidden sm:inline">Add task</span>
                     <kbd className="hidden sm:inline-flex apple-kbd ml-0.5" aria-hidden="true">
                       N
                     </kbd>
@@ -1664,7 +1827,7 @@ export default function App() {
               <section
                 aria-label="Daily focus"
                 data-testid="daily-focus-hero"
-                className="relative overflow-hidden rounded-[22px] apple-glass-hero min-h-[210px] sm:min-h-[228px] flex items-end"
+                className="relative overflow-hidden rounded-[20px] sm:rounded-[22px] apple-glass-hero min-h-[164px] sm:min-h-[228px] flex items-end"
               >
                 <TaskArtwork
                   themeId={dailyFocusVisual.theme.id}
@@ -1680,34 +1843,58 @@ export default function App() {
 
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-r from-[#090B13]/92 via-[#090B13]/68 to-[#090B13]/28 z-10 pointer-events-none"
+                  className="absolute inset-0 bg-gradient-to-r from-[#090B13]/92 via-[#090B13]/72 to-[#090B13]/34 z-10 pointer-events-none"
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#090B13]/85 via-transparent to-transparent z-10 pointer-events-none"
+                  className="absolute inset-0 bg-gradient-to-t from-[#090B13]/88 via-transparent to-transparent z-10 pointer-events-none"
                 />
 
-                <div className="relative z-20 w-full p-6 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
-                  <div className="max-w-xl min-w-0">
-                    <p className="inline-flex items-center gap-2 text-xs font-medium text-indigo-200/90">
-                      <Target className="w-3.5 h-3.5 text-[#A7AEFF]" aria-hidden="true" />
-                      <span>Daily focus</span>
-                      {dailyFocusTask && dailyFocusVisual.theme.id !== 'default' && (
-                        <>
-                          <span aria-hidden="true" className="text-slate-500">
-                            ·
-                          </span>
-                          <span className="text-slate-300/90">{dailyFocusVisual.theme.label}</span>
-                        </>
-                      )}
-                    </p>
+                <div className="relative z-20 w-full p-4 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-3.5 sm:gap-6">
+                  <div className="max-w-xl min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="inline-flex items-center gap-1.5 sm:gap-2 text-[11.5px] sm:text-xs font-medium text-indigo-200/90">
+                          <Target className="w-3.5 h-3.5 text-[#A7AEFF] shrink-0" aria-hidden="true" />
+                          <span>Daily focus</span>
+                          {dailyFocusTask && dailyFocusVisual.theme.id !== 'default' && (
+                            <>
+                              <span aria-hidden="true" className="text-slate-500">
+                                ·
+                              </span>
+                              <span className="text-slate-300/90 truncate">
+                                {dailyFocusVisual.theme.label}
+                              </span>
+                            </>
+                          )}
+                        </p>
+
+                        {dailyFocusTask ? (
+                          <h2 className="mt-1 sm:mt-2 font-display text-[21px] sm:text-[31px] font-bold tracking-tight bg-gradient-to-b from-white to-slate-200 bg-clip-text text-transparent leading-tight break-words">
+                            {dailyFocusTask.title}
+                          </h2>
+                        ) : (
+                          <h2 className="mt-1 sm:mt-2 font-display text-[21px] sm:text-[31px] font-bold tracking-tight bg-gradient-to-b from-white to-slate-200 bg-clip-text text-transparent leading-tight">
+                            {stats.todayTotal > 0 && stats.todayCount === 0
+                              ? 'All caught up for today'
+                              : "What's first today?"}
+                          </h2>
+                        )}
+                      </div>
+
+                      {/* Compact Daily Ring inline on mobile to save vertical height */}
+                      <div className="sm:hidden shrink-0">
+                        <DailyProgressRing
+                          completed={stats.todayCompleted}
+                          total={stats.todayTotal}
+                          percent={stats.todayProgressRate}
+                        />
+                      </div>
+                    </div>
 
                     {dailyFocusTask ? (
                       <>
-                        <h2 className="mt-2 font-display text-2xl sm:text-[31px] font-bold tracking-tight bg-gradient-to-b from-white to-slate-200 bg-clip-text text-transparent leading-tight break-words">
-                          {dailyFocusTask.title}
-                        </h2>
-                        <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-200/90">
+                        <p className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] sm:text-xs text-slate-200/90">
                           <span className="font-medium text-white">
                             {PRIORITY_LABEL[dailyFocusTask.priority]} priority
                           </span>
@@ -1732,12 +1919,14 @@ export default function App() {
                           )}
                           {dailyFocusTask.email && (
                             <>
-                              <span aria-hidden="true">·</span>
+                              <span aria-hidden="true" className="hidden sm:inline">
+                                ·
+                              </span>
                               <CopyableEmail
                                 email={dailyFocusTask.email}
                                 onCopied={handleEmailCopied}
                                 className="text-slate-200"
-                                maxWidthClass="max-w-[230px]"
+                                maxWidthClass="max-w-[200px] sm:max-w-[230px]"
                               />
                             </>
                           )}
@@ -1759,14 +1948,15 @@ export default function App() {
                             </button>
                           )}
                         </p>
-                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                        <div className="mt-3 sm:mt-4 flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar">
                           <button
                             type="button"
                             onClick={() => handleToggleComplete(dailyFocusTask.id)}
-                            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white apple-btn-glass rounded-xl whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-medium text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                            Mark focus complete
+                            <span className="sm:hidden">Complete</span>
+                            <span className="hidden sm:inline">Mark focus complete</span>
                           </button>
                           <button
                             type="button"
@@ -1779,45 +1969,47 @@ export default function App() {
                                 customImageUrl: undefined,
                               });
                             }}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-200 hover:text-white bg-black/35 hover:bg-black/50 border border-white/[0.16] backdrop-blur-md rounded-xl transition-colors whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium text-slate-200 hover:text-white bg-black/35 hover:bg-black/50 border border-white/[0.16] backdrop-blur-md rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <PenTool className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
-                            {!dailyFocusVisual.customImageUrl &&
-                            dailyFocusVisual.theme.id === 'doodle'
-                              ? 'Scene image'
-                              : 'Text art'}
+                            <span className="sm:hidden">
+                              {!dailyFocusVisual.customImageUrl &&
+                              dailyFocusVisual.theme.id === 'doodle'
+                                ? 'Scene'
+                                : 'Art'}
+                            </span>
+                            <span className="hidden sm:inline">
+                              {!dailyFocusVisual.customImageUrl &&
+                              dailyFocusVisual.theme.id === 'doodle'
+                                ? 'Scene image'
+                                : 'Text art'}
+                            </span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setVisualStudioTaskId(dailyFocusTask.id)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-200 hover:text-white bg-black/35 hover:bg-black/50 border border-white/[0.16] backdrop-blur-md rounded-xl transition-colors whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium text-slate-200 hover:text-white bg-black/35 hover:bg-black/50 border border-white/[0.16] backdrop-blur-md rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <ImageIcon className="w-3.5 h-3.5 text-[#B4BCFF]" aria-hidden="true" />
-                            Change image
+                            <span className="sm:hidden">Cover</span>
+                            <span className="hidden sm:inline">Change image</span>
                           </button>
                         </div>
                       </>
                     ) : (
-                      <>
-                        <h2 className="mt-2 font-display text-2xl sm:text-[31px] font-bold tracking-tight bg-gradient-to-b from-white to-slate-200 bg-clip-text text-transparent leading-tight">
-                          {stats.todayTotal > 0 && stats.todayCount === 0
-                            ? 'All caught up for today'
-                            : "What's first today?"}
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => focusQuickAdd('high')}
-                          className="mt-4 inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white apple-btn-glass rounded-xl whitespace-nowrap"
-                        >
-                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                          Set a priority task
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => focusQuickAdd('high')}
+                        className="mt-3 sm:mt-4 inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs font-medium text-white apple-btn-glass rounded-xl whitespace-nowrap cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Set a priority task
+                      </button>
                     )}
                   </div>
 
-                  {/* Apple Watch-Style Daily Completion Ring */}
-                  <div className="self-start sm:self-end">
+                  {/* Desktop/Tablet Apple Watch-Style Daily Completion Ring */}
+                  <div className="hidden sm:block self-end">
                     <DailyProgressRing
                       completed={stats.todayCompleted}
                       total={stats.todayTotal}
@@ -1828,27 +2020,32 @@ export default function App() {
               </section>
 
               {/* 2-Column Main Workspace: My tasks (Left) + Quick add & Unified Sync (Right) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
                 {/* Left Column: My tasks */}
-                <section aria-labelledby="my-tasks-heading" className="lg:col-span-7 space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <h2 id="my-tasks-heading" className="font-display text-xl font-bold text-white">
-                        My tasks
-                      </h2>
-                      <span
-                        data-testid="tasks-count"
-                        className="inline-flex items-center justify-center min-w-[26px] h-[24px] px-2 font-mono text-xs font-medium tabular-nums text-slate-200 apple-icon-tile rounded-lg"
-                      >
-                        {visibleTasks.length}
-                      </span>
+                <section aria-labelledby="my-tasks-heading" className="lg:col-span-7 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center justify-between sm:justify-start gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <h2
+                          id="my-tasks-heading"
+                          className="font-display text-[18px] sm:text-xl font-bold text-white"
+                        >
+                          My tasks
+                        </h2>
+                        <span
+                          data-testid="tasks-count"
+                          className="inline-flex items-center justify-center min-w-[24px] h-[22px] sm:min-w-[26px] sm:h-[24px] px-1.5 sm:px-2 font-mono text-xs font-medium tabular-nums text-slate-200 apple-icon-tile rounded-lg"
+                        >
+                          {visibleTasks.length}
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Compact Frosted Search + Sort + Priority Filter */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="relative">
+                    {/* Balanced Frosted Search + Sort + Priority Filter */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                      <div className="relative w-full sm:w-44">
                         <Search
-                          className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                          className="w-3.5 h-3.5 text-slate-500 absolute left-3 sm:left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                           aria-hidden="true"
                         />
                         <label htmlFor="task-search-input" className="sr-only">
@@ -1860,73 +2057,75 @@ export default function App() {
                           type="search"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search..."
-                          className="w-36 sm:w-44 pl-8 pr-6 py-1.5 text-xs apple-input border border-white/[0.11] rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7C83FF]"
+                          placeholder="Search tasks or email..."
+                          className="w-full pl-8.5 sm:pl-8 pr-7 py-2 sm:py-1.5 text-xs apple-input border border-white/[0.11] rounded-xl sm:rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#7C83FF]"
                         />
                         {searchQuery && (
                           <button
                             type="button"
                             onClick={() => setSearchQuery('')}
                             aria-label="Clear search"
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-white rounded"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-white rounded"
                           >
                             <X className="w-3 h-3" aria-hidden="true" />
                           </button>
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSortBy((prev) =>
-                            prev === 'priority' ? 'time' : prev === 'time' ? 'custom' : 'priority'
-                          )
-                        }
-                        aria-label={`Sort tasks (currently ${sortBy})`}
-                        title="Cycle sort: Priority, Time, or Custom drag order"
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium apple-input border rounded-lg transition-colors whitespace-nowrap ${
-                          sortBy === 'custom'
-                            ? 'text-sky-200 border-sky-400/40'
-                            : 'text-slate-300 hover:text-white border-white/[0.11]'
-                        }`}
-                      >
-                        <ArrowUpDown className="w-3 h-3 text-[#B4BCFF]" aria-hidden="true" />
-                        <span>
-                          {sortBy === 'priority'
-                            ? 'Priority'
-                            : sortBy === 'time'
-                              ? 'Time'
-                              : 'Custom'}
-                        </span>
-                      </button>
-
-                      <div className="relative inline-flex items-center">
-                        <SlidersHorizontal
-                          className="w-3 h-3 text-slate-400 absolute left-2.5 pointer-events-none"
-                          aria-hidden="true"
-                        />
-                        <label htmlFor="priority-filter-select" className="sr-only">
-                          Filter by priority
-                        </label>
-                        <select
-                          id="priority-filter-select"
-                          value={priorityFilter}
-                          onChange={(e) => setPriorityFilter(e.target.value as Priority | 'all')}
-                          className="pl-7 pr-2.5 py-1.5 text-xs font-medium text-slate-200 apple-input border border-white/[0.11] rounded-lg focus:outline-none focus:border-[#7C83FF] cursor-pointer"
+                      <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSortBy((prev) =>
+                              prev === 'priority' ? 'time' : prev === 'time' ? 'custom' : 'priority'
+                            )
+                          }
+                          aria-label={`Sort tasks (currently ${sortBy})`}
+                          title="Cycle sort: Priority, Time, or Custom drag order"
+                          className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-2.5 py-2 sm:py-1.5 text-xs font-medium apple-input border rounded-xl sm:rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                            sortBy === 'custom'
+                              ? 'text-sky-200 border-sky-400/40'
+                              : 'text-slate-300 hover:text-white border-white/[0.11]'
+                          }`}
                         >
-                          <option value="all" className="bg-[#191B24] text-slate-100">
-                            All priorities
-                          </option>
-                          {ALL_PRIORITIES.map((level) => (
-                            <option
-                              key={level}
-                              value={level}
-                              className="bg-[#191B24] text-slate-100"
-                            >
-                              {PRIORITY_LABEL[level]}
+                          <ArrowUpDown className="w-3 h-3 text-[#B4BCFF] shrink-0" aria-hidden="true" />
+                          <span>
+                            {sortBy === 'priority'
+                              ? 'Priority'
+                              : sortBy === 'time'
+                                ? 'Time'
+                                : 'Custom'}
+                          </span>
+                        </button>
+
+                        <div className="relative flex items-center">
+                          <SlidersHorizontal
+                            className="w-3 h-3 text-slate-400 absolute left-2.5 pointer-events-none"
+                            aria-hidden="true"
+                          />
+                          <label htmlFor="priority-filter-select" className="sr-only">
+                            Filter by priority
+                          </label>
+                          <select
+                            id="priority-filter-select"
+                            value={priorityFilter}
+                            onChange={(e) => setPriorityFilter(e.target.value as Priority | 'all')}
+                            className="w-full sm:w-auto pl-7 pr-2.5 py-2 sm:py-1.5 text-xs font-medium text-slate-200 apple-input border border-white/[0.11] rounded-xl sm:rounded-lg focus:outline-none focus:border-[#7C83FF] cursor-pointer"
+                          >
+                            <option value="all" className="bg-[#191B24] text-slate-100">
+                              All priorities
                             </option>
-                          ))}
-                        </select>
+                            {ALL_PRIORITIES.map((level) => (
+                              <option
+                                key={level}
+                                value={level}
+                                className="bg-[#191B24] text-slate-100"
+                              >
+                                {PRIORITY_LABEL[level]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2100,6 +2299,10 @@ export default function App() {
         onTriggerUrlSync={handleTriggerUrlSync}
         isSyncingUrl={isSyncingUrl}
         onClearAllWorkspaceData={handleClearAllWorkspaceData}
+        appBuildVersion={getCurrentAppVersion()}
+        isCheckingAppUpdate={isCheckingAppUpdate}
+        updateStatusMessage={updateStatusMessage}
+        onCheckAppUpdate={() => checkForAppUpdate({ manual: true })}
       />
 
       {/* Unified Command Palette (⌘K) */}
@@ -2129,10 +2332,11 @@ export default function App() {
         onOpenNotifications={() => setNotificationsOpen(true)}
       />
 
-      {/* Mobile iOS Frosted Bottom Tab Bar (5 unified tabs including Email Vault) */}
+      {/* Sleek Mobile iOS Frosted Bottom Tab Bar (5 unified tabs including Email Vault) */}
       <nav
+        data-testid="mobile-bottom-tabbar"
         aria-label="Mobile workspace views"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 apple-mobile-tabbar px-1.5 py-1.5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 apple-mobile-tabbar px-2 pt-1.5"
       >
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {(
@@ -2150,33 +2354,88 @@ export default function App() {
           ).map((tab) => {
             const Icon = tab.icon;
             const active = activeView === tab.id;
+            const showVaultDot = tab.id === 'vault' && totalReadyCount > 0;
+            const showTodayDot = tab.id === 'today' && stats.todayCount > 0 && !active;
+
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveView(tab.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[11px] font-medium transition-all whitespace-nowrap ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10.5px] font-medium transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'apple-segment-active text-white'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    ? 'bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon
-                  className={`w-4 h-4 ${
-                    active
-                      ? tab.id === 'vault'
-                        ? 'text-emerald-300'
-                        : 'text-[#B4BCFF]'
-                      : 'text-slate-400'
-                  }`}
-                />
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-0 left-1/2 -translate-x-1/2 w-5 h-[2px] rounded-full ${
+                      tab.id === 'vault' ? 'bg-emerald-400' : 'bg-[#949CFF]'
+                    }`}
+                  />
+                )}
+                <span className="relative">
+                  <Icon
+                    className={`w-[18px] h-[18px] ${
+                      active
+                        ? tab.id === 'vault'
+                          ? 'text-emerald-300'
+                          : 'text-[#B4BCFF]'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  {showVaultDot && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0C0E16]"
+                    />
+                  )}
+                  {showTodayDot && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-indigo-400/90"
+                    />
+                  )}
+                </span>
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
       </nav>
+
+      {/* Floating Auto-Update Banner (Push-to-Update) */}
+      {pendingUpdateVersion && (
+        <div
+          role="status"
+          data-testid="auto-update-banner"
+          className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 apple-glass-popover border border-emerald-400/35 rounded-2xl text-xs text-slate-100 max-w-[calc(100vw-2rem)] shadow-2xl"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 text-emerald-300 shrink-0 ${
+              isAutoApplyingUpdate ? 'animate-spin' : ''
+            }`}
+            aria-hidden="true"
+          />
+          <span className="truncate max-w-[210px] sm:max-w-[320px]">
+            {isAutoApplyingUpdate
+              ? 'New update pushed — refreshing...'
+              : 'New update ready — saved data stays safe'}
+          </span>
+          {!isAutoApplyingUpdate && (
+            <button
+              type="button"
+              onClick={() => void applyAppUpdateCleanly(pendingUpdateVersion)}
+              className="px-2.5 py-1 text-xs font-semibold text-white apple-btn-primary rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Update now
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Floating Apple Glass Undo Delete Toast */}
       {deletedUndo && (

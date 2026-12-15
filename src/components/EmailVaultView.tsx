@@ -160,62 +160,74 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
   }, [accounts, linkedTaskEmails, nowMs]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Page Title Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-slate-400 font-normal flex flex-wrap items-center gap-2">
-            <span className="font-mono tabular-nums text-slate-300">{liveIstClock}</span>
-            <span aria-hidden="true" className="text-slate-600">
+          <p className="text-[12px] sm:text-sm text-slate-400 font-normal flex items-center gap-1.5 sm:gap-2 whitespace-nowrap overflow-hidden">
+            <span className="font-mono tabular-nums text-slate-300 shrink-0">{liveIstClock}</span>
+            <span aria-hidden="true" className="text-slate-600 shrink-0">
               ·
             </span>
-            <span>Bi-directionally synced with Daily Tasks</span>
+            <span className="truncate hidden sm:inline">
+              Bi-directionally synced with Daily Tasks
+            </span>
+            <span className="truncate sm:hidden font-mono tabular-nums text-slate-400">
+              {accounts.length} {accounts.length === 1 ? 'email' : 'emails'}
+            </span>
           </p>
-          <h1 className="mt-1 font-display text-3xl sm:text-[42px] font-bold tracking-tight bg-gradient-to-b from-white via-white to-slate-300 bg-clip-text text-transparent leading-tight">
+          <h1 className="mt-0.5 sm:mt-1 font-display text-[26px] sm:text-[42px] font-bold tracking-tight bg-gradient-to-b from-white via-white to-slate-300 bg-clip-text text-transparent leading-tight">
             Email Vault
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {headerActions}
           <button
             type="button"
             onClick={onOpenNewMaster}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white apple-btn-primary rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 h-9 sm:h-auto px-3.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold text-white apple-btn-primary rounded-xl whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-            <span>New Master</span>
+            <span className="hidden sm:inline">New Master</span>
+            <span className="sm:hidden">Master</span>
           </button>
         </div>
       </header>
 
-      {/* Flagship 4-Column Hairline Live Vault Summary Bar */}
+      {/* Compact 3-Column Mobile Strip -> Flagship 4-Column Desktop Live Vault Overview */}
       <section
         aria-label="Email Vault live overview"
-        className="apple-glass-card rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.07]"
+        className="apple-glass-card rounded-2xl grid grid-cols-3 lg:grid-cols-4 divide-x divide-white/[0.07]"
       >
-        <div className="px-5 py-4">
-          <p className="text-[11px] font-medium text-slate-400">Limit reset ready</p>
+        <div className="px-3 py-2.5 sm:px-5 sm:py-4 min-w-0">
+          <p className="text-[10.5px] sm:text-[11px] font-medium text-slate-400 truncate">
+            <span className="sm:hidden">Ready</span>
+            <span className="hidden sm:inline">Limit reset ready</span>
+          </p>
           <p
-            className={`mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none ${
+            className={`mt-1 sm:mt-1.5 font-mono text-lg sm:text-2xl font-bold tabular-nums leading-none ${
               totalReadyCount > 0 ? 'text-emerald-300' : 'text-white'
             }`}
           >
             {totalReadyCount}
           </p>
-          <p className="mt-1.5 text-[11px] text-slate-500 truncate">
-            {totalReadyCount > 0 ? 'Ready for immediate use' : 'All timers running'}
+          <p className="hidden sm:block mt-1.5 text-[11px] text-slate-500 truncate">
+            {totalReadyCount > 0 ? 'Ready to use now' : 'All timers running'}
           </p>
         </div>
 
-        <div className="px-5 py-4 border-l border-white/[0.07] lg:border-l-0">
-          <p className="text-[11px] font-medium text-slate-400">Next reset in</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none text-white">
+        <div className="px-3 py-2.5 sm:px-5 sm:py-4 min-w-0">
+          <p className="text-[10.5px] sm:text-[11px] font-medium text-slate-400 truncate">
+            <span className="sm:hidden">Next reset</span>
+            <span className="hidden sm:inline">Next reset in</span>
+          </p>
+          <p className="mt-1 sm:mt-1.5 font-mono text-[15px] sm:text-2xl font-bold tabular-nums leading-none text-white truncate">
             {vaultMetrics.nextWaitingAccount
               ? formatCountdown(vaultMetrics.nextWaitingAccount.resetAt, nowMs)
               : '--:--:--'}
           </p>
-          <p className="mt-1.5 text-[11px] text-slate-500 truncate">
+          <p className="hidden sm:block mt-1.5 text-[11px] text-slate-500 truncate">
             {vaultMetrics.nextWaitingAccount
               ? `${vaultMetrics.nextWaitingAccount.taskName} · ${formatFixedDailyIstClock(
                   vaultMetrics.nextWaitingAccount.resetAt
@@ -224,18 +236,23 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
           </p>
         </div>
 
-        <div className="px-5 py-4">
-          <p className="text-[11px] font-medium text-slate-400">Synced to tasks</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none text-[#B4BCFF]">
-            {vaultMetrics.linkedCount}
-            <span className="text-sm font-normal text-slate-500"> / {accounts.length}</span>
+        <div className="px-3 py-2.5 sm:px-5 sm:py-4 min-w-0">
+          <p className="text-[10.5px] sm:text-[11px] font-medium text-slate-400 truncate">
+            <span className="sm:hidden">Synced</span>
+            <span className="hidden sm:inline">Synced to tasks</span>
           </p>
-          <p className="mt-1.5 text-[11px] text-slate-500 truncate">
-            Auto-syncs reminders &amp; status
+          <p className="mt-1 sm:mt-1.5 font-mono text-lg sm:text-2xl font-bold tabular-nums leading-none text-[#B4BCFF]">
+            {vaultMetrics.linkedCount}
+            <span className="text-[11px] sm:text-sm font-normal text-slate-500">
+              /{accounts.length}
+            </span>
+          </p>
+          <p className="hidden sm:block mt-1.5 text-[11px] text-slate-500 truncate">
+            Auto-syncs live
           </p>
         </div>
 
-        <div className="px-5 py-4 border-l border-white/[0.07] lg:border-l-0">
+        <div className="hidden lg:block px-5 py-4 min-w-0">
           <p className="text-[11px] font-medium text-slate-400">Workspace scope</p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none text-white">
             {masters.length}
@@ -249,26 +266,27 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
         </div>
       </section>
 
-      {/* Master Filter Row + Search, Backup Actions & Status Filter */}
-      <div className="space-y-3">
+      {/* Master Filter Row + Compact Search, Backup Icons & Status Filter */}
+      <div className="space-y-2.5 sm:space-y-3">
         {masters.length > 1 && (
           <div
             role="tablist"
             aria-label="Filter by Master Group"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={selectedMasterFilter === 'all'}
               onClick={() => onSelectMasterFilter('all')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedMasterFilter === 'all'
                   ? 'apple-segment-active text-white'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
               }`}
             >
-              All Masters
+              All
+              <span className="hidden sm:inline"> Masters</span>
               <span className="ml-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
                 {accounts.length}
               </span>
@@ -284,7 +302,7 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onSelectMasterFilter(master.id)}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'apple-segment-active text-white'
                       : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
@@ -300,40 +318,74 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
           </div>
         )}
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-[360px]">
-            <Search
-              className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              aria-label="Search email, task, or master"
-              placeholder="Search email, task, or master..."
-              className="w-full h-10 pl-9 pr-8 text-sm text-white placeholder:text-slate-500 apple-input border border-white/[0.11] rounded-xl focus:outline-none focus:border-[#7C83FF]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                aria-label="Clear vault search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white rounded cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
+        <input
+          ref={fileInputRef}
+          id="vault-backup-file-input"
+          type="file"
+          accept=".json,application/json"
+          aria-label="Upload JSON backup file"
+          onChange={handleFileChange}
+          className="sr-only"
+        />
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+          {/* Search + Mobile inline Export/Import icon actions on ONE row */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-1 md:max-w-[360px]">
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                aria-label="Search email, task, or master"
+                placeholder="Search email, task, or master..."
+                className="w-full h-9 sm:h-10 pl-8.5 sm:pl-9 pr-8 text-[13px] sm:text-sm text-white placeholder:text-slate-500 apple-input border border-white/[0.11] rounded-xl focus:outline-none focus:border-[#7C83FF]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear vault search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white rounded cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {/* Mobile-only compact Export / Import icon buttons (saves an entire row!) */}
+            <button
+              type="button"
+              onClick={onExportUnifiedBackup}
+              title="Export everything: all tasks, masters, emails, renew dates, alerts & settings"
+              aria-label="Export everything (tasks, emails, masters, alerts, and settings)"
+              className="sm:hidden w-9 h-9 inline-flex items-center justify-center text-slate-200 hover:text-white apple-btn-glass rounded-xl shrink-0 active:scale-95 transition-transform cursor-pointer"
+            >
+              <Download className="h-4 w-4 text-slate-300" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="Import JSON backup"
+              aria-label="Import JSON backup"
+              className="sm:hidden w-9 h-9 inline-flex items-center justify-center text-slate-200 hover:text-white apple-btn-glass rounded-xl shrink-0 active:scale-95 transition-transform cursor-pointer"
+            >
+              <Upload className="h-4 w-4 text-slate-300" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-            <div className="inline-flex items-center gap-1.5">
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            {/* Desktop/Tablet labeled Export All & Import buttons */}
+            <div className="hidden sm:inline-flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={onExportUnifiedBackup}
                 title="Export everything: all tasks, masters, emails, renew dates, alerts & settings"
                 aria-label="Export everything (tasks, emails, masters, alerts, and settings)"
-                className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-200 hover:text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-200 hover:text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
                 <span>Export All</span>
@@ -342,26 +394,17 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Import JSON backup"
-                className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-200 hover:text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-200 hover:text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
                 <span>Import</span>
               </button>
-              <input
-                ref={fileInputRef}
-                id="vault-backup-file-input"
-                type="file"
-                accept=".json,application/json"
-                aria-label="Upload JSON backup file"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
             </div>
 
             <div
               role="group"
               aria-label="Filter by reset status"
-              className="inline-flex items-center p-1 apple-segment-track rounded-xl"
+              className="grid grid-cols-3 sm:inline-flex items-center p-1 apple-segment-track rounded-xl w-full sm:w-auto"
             >
               {(
                 [
@@ -374,7 +417,7 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
                   key={tab.value}
                   type="button"
                   onClick={() => onStatusFilterChange(tab.value)}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2.5 sm:px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     statusFilter === tab.value
                       ? 'apple-segment-active text-white'
                       : 'text-slate-400 hover:text-white border border-transparent'

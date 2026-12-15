@@ -28,6 +28,10 @@ interface SyncJsonColumnProps {
   onTriggerUrlSync: (urlOverride?: string) => Promise<{ ok: boolean; message: string }>;
   isSyncingUrl: boolean;
   onClearAllWorkspaceData?: () => void;
+  appBuildVersion?: string;
+  isCheckingAppUpdate?: boolean;
+  updateStatusMessage?: string | null;
+  onCheckAppUpdate?: () => Promise<void>;
 }
 
 export const SyncJsonColumn: React.FC<SyncJsonColumnProps> = ({
@@ -45,6 +49,10 @@ export const SyncJsonColumn: React.FC<SyncJsonColumnProps> = ({
   onTriggerUrlSync,
   isSyncingUrl,
   onClearAllWorkspaceData,
+  appBuildVersion,
+  isCheckingAppUpdate = false,
+  updateStatusMessage = null,
+  onCheckAppUpdate,
 }) => {
   const [activeTab, setActiveTab] = useState<SyncTab>('json');
   const [pasteText, setPasteText] = useState('');
@@ -387,6 +395,34 @@ export const SyncJsonColumn: React.FC<SyncJsonColumnProps> = ({
         >
           {syncFeedback.text}
         </p>
+      )}
+
+      {/* Push-to-Auto-Update Controls */}
+      {onCheckAppUpdate && (
+        <div className="pt-3 border-t border-white/[0.08] space-y-2">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 apple-input border border-white/[0.09] rounded-xl">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-white">Auto-update on push</p>
+              <p data-testid="app-update-status" className="text-[11px] text-slate-400 truncate">
+                {updateStatusMessage ||
+                  `Active · ${appBuildVersion ? appBuildVersion.slice(0, 14) : 'latest'}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="check-app-update-btn"
+              onClick={() => void onCheckAppUpdate()}
+              disabled={isCheckingAppUpdate}
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-indigo-200 hover:text-white apple-btn-glass rounded-lg whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isCheckingAppUpdate ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{isCheckingAppUpdate ? 'Checking...' : 'Check now'}</span>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Clean Slate Reset */}

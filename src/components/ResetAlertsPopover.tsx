@@ -124,7 +124,7 @@ export const ResetAlertsPopover: React.FC<ResetAlertsPopoverProps> = ({
               ? `Open reset alerts and notifications (${activeCount} active)`
               : 'Open reset alerts and notifications'
           }
-          className={`relative w-10 h-10 inline-flex items-center justify-center rounded-xl transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] ${
+          className={`relative w-9 h-9 inline-flex items-center justify-center rounded-xl active:scale-95 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] ${
             activeCount > 0
               ? 'apple-btn-glass border-emerald-400/35 text-emerald-200'
               : 'apple-btn-glass text-slate-200'

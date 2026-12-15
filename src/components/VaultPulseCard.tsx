@@ -76,7 +76,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
       className="apple-glass-card apple-spotlight rounded-2xl overflow-hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.07]">
+      <div className="flex items-center justify-between gap-2.5 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/[0.07]">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-lg apple-icon-tile flex items-center justify-center text-emerald-300 shrink-0">
             <KeyRound className="w-4 h-4" aria-hidden="true" />
@@ -114,7 +114,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
 
       {/* Live Accounts Queue */}
       {items.length === 0 ? (
-        <div className="px-5 py-8 text-center">
+        <div className="px-4 sm:px-5 py-8 text-center">
           <p className="text-xs font-medium text-slate-300">No project reset timers yet</p>
           <p className="mt-1 text-[11px] text-slate-500">
             Add emails in Email Vault to see live IST reset countdowns here.
@@ -137,7 +137,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
             return (
               <li
                 key={account.id}
-                className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.025] transition-colors"
+                className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-white/[0.025] transition-colors"
               >
                 <div className="min-w-0 flex-1">
                   <button
@@ -146,13 +146,13 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
                     title={`Open ${account.taskName} in Email Vault`}
                     className="block max-w-full text-left group focus-visible:outline-2 focus-visible:outline-[#7279FF] rounded cursor-pointer"
                   >
-                    <p className="text-[13px] font-semibold text-white group-hover:text-[#C8CEFF] transition-colors truncate">
+                    <p className="text-[13.5px] sm:text-[13px] font-semibold text-white group-hover:text-[#C8CEFF] transition-colors truncate">
                       {account.taskName}
                     </p>
                   </button>
                   <div className="mt-0.5 text-[11px] text-slate-400 flex items-center gap-1.5 min-w-0">
-                    <span className="text-slate-300/80 shrink-0">{masterName}</span>
-                    <span aria-hidden="true" className="text-slate-600">
+                    <span className="text-slate-300/85 shrink-0">{masterName}</span>
+                    <span aria-hidden="true" className="text-slate-600 shrink-0">
                       ·
                     </span>
                     <button
@@ -161,7 +161,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
                       onClick={() => handleCopyEmail(account)}
                       title={`Copy ${account.email}`}
                       aria-label={`Copy email ${account.email}`}
-                      className={`inline-flex items-center gap-1 min-w-0 max-w-full font-mono text-[10.5px] rounded transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF] ${
+                      className={`inline-flex items-center gap-1 min-w-0 max-w-full font-mono text-[11px] sm:text-[10.5px] rounded transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF] ${
                         isCopied
                           ? 'text-emerald-300 font-medium'
                           : 'text-slate-400 hover:text-white'
@@ -183,14 +183,14 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1 sm:pt-0 border-t border-white/[0.05] sm:border-t-0">
                   {status === 'reset_ready' ? (
                     <button
                       type="button"
                       onClick={() => onDismissResetReady(account.id)}
                       title={`Dismiss Limit Reset (daily ${dailyClock} IST)`}
                       aria-label={`Dismiss Limit Reset for '${account.email}'`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1 h-7.5 sm:h-7 px-2.5 rounded-lg bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <CheckCircle2 className="w-3 h-3 text-emerald-300 shrink-0" aria-hidden="true" />
                       <span>Reset Ready</span>
@@ -217,7 +217,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
                       onClick={() => onFocusLinkedTaskByEmail(account.email)}
                       title={`Spotlight linked task for ${account.email}`}
                       aria-label={`View linked task for '${account.email}'`}
-                      className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-emerald-500/12 hover:bg-emerald-500/22 border border-emerald-400/30 text-[11px] font-medium text-emerald-200 transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1 h-7.5 sm:h-7 px-2.5 sm:px-2 rounded-lg bg-emerald-500/12 hover:bg-emerald-500/22 border border-emerald-400/30 text-[11px] font-medium text-emerald-200 transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <CalendarCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>Synced</span>
@@ -228,7 +228,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
                       onClick={() => onSendToTasks(account, masterName)}
                       title={`Load '${account.taskName}' into Quick add`}
                       aria-label={`Load '${account.email}' into Quick add`}
-                      className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/28 border border-indigo-400/30 text-[11px] font-medium text-indigo-200 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1 h-7.5 sm:h-7 px-2.5 sm:px-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/28 border border-indigo-400/30 text-[11px] font-medium text-indigo-200 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <CalendarPlus className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>To Tasks</span>

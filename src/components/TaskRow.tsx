@@ -406,9 +406,9 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         task.completed ? 'opacity-65' : taskTheme.rowClass
       } ${isSpotlit ? 'bg-white/[0.04]' : ''} ${
         isDragging ? 'apple-task-dragging select-none' : ''
-      } pl-3 pr-4 sm:pl-4 sm:pr-5 py-4 flex items-start gap-2.5 sm:gap-3`}
+      } px-3.5 sm:pl-4 sm:pr-5 py-3.5 sm:py-4 flex items-start gap-2.5 sm:gap-3`}
     >
-      {/* Slide / Drag Reorder Grip Handle */}
+      {/* Slide / Drag Reorder Grip Handle (Desktop/Tablet) */}
       {canReorder && !task.completed && (
         <button
           type="button"
@@ -425,7 +425,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
           aria-label={`Drag to reorder '${task.title}' (or press Up/Down arrows)`}
           title="Drag up or down to reorder"
           data-testid="drag-handle"
-          className={`mt-0.5 p-1 -ml-1 rounded-lg touch-none cursor-grab active:cursor-grabbing transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] ${
+          className={`hidden lg:inline-flex mt-0.5 p-1 -ml-1 rounded-lg touch-none cursor-grab active:cursor-grabbing transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] ${
             isDragging
               ? 'text-white bg-white/[0.14]'
               : 'text-slate-500 hover:text-slate-200 hover:bg-white/[0.07]'
@@ -462,13 +462,13 @@ export const TaskRow: React.FC<TaskRowProps> = ({
             type="button"
             onClick={() => onSpotlightTask(task)}
             title="Show this task's artwork in the top banner"
-            className="text-left text-[14.5px] leading-snug break-words text-white font-medium hover:text-[#C7CCFF] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] rounded"
+            className="text-left text-[14px] sm:text-[14.5px] leading-snug break-words text-white font-medium hover:text-[#C7CCFF] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7279FF] rounded"
           >
             {task.title}
           </button>
         ) : (
           <p
-            className={`text-[14.5px] leading-snug break-words ${
+            className={`text-[14px] sm:text-[14.5px] leading-snug break-words ${
               task.completed ? 'line-through text-slate-500' : 'text-white font-medium'
             }`}
           >
@@ -477,21 +477,20 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         )}
 
         {task.notes && (
-          <p className="mt-1 text-xs text-slate-400 leading-relaxed break-words">{task.notes}</p>
+          <p className="mt-0.5 sm:mt-1 text-xs text-slate-400 leading-relaxed break-words">
+            {task.notes}
+          </p>
         )}
 
-        {/* Clean Unboxed Metadata Row */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400">
+        {/* Primary Unboxed Metadata Line (No dangling dots) */}
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] sm:text-xs text-slate-400">
           <span className={`inline-flex items-center gap-1.5 font-medium ${priorityMeta.text}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${priorityMeta.dot}`} aria-hidden="true" />
             {PRIORITY_LABEL[task.priority]}
           </span>
 
           {task.reminderTime && (
-            <>
-              <span aria-hidden="true" className="text-slate-600">
-                ·
-              </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span
                 className={`inline-flex items-center gap-1 font-mono tabular-nums ${
                   task.completed ? 'text-slate-500' : taskTheme.timeText
@@ -519,88 +518,78 @@ export const TaskRow: React.FC<TaskRowProps> = ({
                   ({countdown.label})
                 </span>
               )}
-            </>
+            </span>
           )}
 
           {dateLabel !== 'Today' && (
-            <>
-              <span aria-hidden="true" className="text-slate-600">
-                ·
-              </span>
-              <span className="inline-flex items-center gap-1 text-slate-300">
-                <Calendar className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
-                {dateLabel}
-              </span>
-            </>
+            <span className="inline-flex items-center gap-1 text-slate-300 whitespace-nowrap">
+              <Calendar className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+              {dateLabel}
+            </span>
           )}
 
-          {task.email && (
-            <>
-              <span aria-hidden="true" className="text-slate-600">
-                ·
-              </span>
+          {task.repeatDaily && (
+            <span className="inline-flex items-center gap-1 text-slate-500 whitespace-nowrap">
+              <Repeat className="w-3 h-3 shrink-0" aria-hidden="true" />
+              Daily
+            </span>
+          )}
+        </div>
+
+        {/* Secondary Email + Live Vault Link Line */}
+        {(task.email || vaultAccount) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] sm:text-xs">
+            {task.email && (
               <CopyableEmail
                 email={task.email}
                 showMailIcon
                 onCopied={onEmailCopied}
                 className="text-slate-400"
-                maxWidthClass="max-w-[210px]"
+                maxWidthClass="max-w-[230px]"
               />
-            </>
-          )}
+            )}
 
-          {task.repeatDaily && (
-            <>
-              <span aria-hidden="true" className="text-slate-600">
-                ·
-              </span>
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                <Repeat className="w-3 h-3 shrink-0" aria-hidden="true" />
-                Daily
-              </span>
-            </>
-          )}
-
-          {vaultAccount && (() => {
-            const vaultStatus = getAccountStatus(vaultAccount, nowMs);
-            const vaultCountdown = formatCountdown(vaultAccount.resetAt, nowMs);
-            const statusText =
-              vaultStatus === 'reset_ready' ? 'Limit Reset' : `Resets ${vaultCountdown}`;
-            const toneClass =
-              vaultStatus === 'reset_ready'
-                ? 'text-emerald-300 hover:text-emerald-200'
-                : vaultStatus === 'due_soon'
-                  ? 'text-amber-300 hover:text-amber-200'
-                  : 'text-indigo-300/90 hover:text-indigo-200';
-            return (
-              <button
-                type="button"
-                onClick={() => onJumpToVaultEmail?.(vaultAccount.email)}
-                title={`Open ${vaultAccount.email} in Email Vault`}
-                aria-label={`Open ${vaultMasterName ?? 'Email Vault'} reset status for '${vaultAccount.email}'`}
-                className={`inline-flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#7279FF] rounded ${toneClass}`}
-              >
-                <KeyRound className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>{vaultMasterName ?? 'Vault'}</span>
-                <span aria-hidden="true">/</span>
-                <span>{statusText}</span>
-              </button>
-            );
-          })()}
-        </div>
+            {vaultAccount && (() => {
+              const vaultStatus = getAccountStatus(vaultAccount, nowMs);
+              const vaultCountdown = formatCountdown(vaultAccount.resetAt, nowMs);
+              const statusText =
+                vaultStatus === 'reset_ready' ? 'Limit Reset' : `Resets ${vaultCountdown}`;
+              const toneClass =
+                vaultStatus === 'reset_ready'
+                  ? 'text-emerald-300 hover:text-emerald-200'
+                  : vaultStatus === 'due_soon'
+                    ? 'text-amber-300 hover:text-amber-200'
+                    : 'text-indigo-300/90 hover:text-indigo-200';
+              return (
+                <button
+                  type="button"
+                  onClick={() => onJumpToVaultEmail?.(vaultAccount.email)}
+                  title={`Open ${vaultAccount.email} in Email Vault`}
+                  aria-label={`Open ${vaultMasterName ?? 'Email Vault'} reset status for '${vaultAccount.email}'`}
+                  className={`inline-flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#7279FF] rounded ${toneClass}`}
+                >
+                  <KeyRound className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{vaultMasterName ?? 'Vault'}</span>
+                  <span aria-hidden="true">/</span>
+                  <span>{statusText}</span>
+                </button>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
       {/* Row Actions */}
-      <div className="flex items-center gap-0.5 shrink-0 opacity-75 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <div className="flex items-center gap-0.5 shrink-0 opacity-80 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         {!task.completed && (
           <button
             type="button"
             onClick={() => onRemindNow(task)}
             aria-label={`Send reminder notification for '${task.title}'`}
             title="Send push notification now"
-            className="p-2 text-slate-400 hover:text-[#9EA6FF] hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF]"
+            className="p-1.5 sm:p-2 text-slate-400 hover:text-[#9EA6FF] hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF]"
           >
-            <BellRing className="w-4 h-4" aria-hidden="true" />
+            <BellRing className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
           </button>
         )}
         <button
@@ -608,18 +597,18 @@ export const TaskRow: React.FC<TaskRowProps> = ({
           onClick={startEditing}
           aria-label={`Edit '${task.title}'`}
           title="Edit task"
-          className="p-2 text-slate-400 hover:text-white hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF]"
+          className="p-1.5 sm:p-2 text-slate-400 hover:text-white hover:bg-white/[0.06] rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF]"
         >
-          <Pencil className="w-4 h-4" aria-hidden="true" />
+          <Pencil className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={() => onDeleteTask(task.id)}
           aria-label={`Delete '${task.title}'`}
           title="Delete task"
-          className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF]"
+          className="p-1.5 sm:p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF]"
         >
-          <Trash2 className="w-4 h-4" aria-hidden="true" />
+          <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
         </button>
       </div>
     </li>
