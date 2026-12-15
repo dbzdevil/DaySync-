@@ -61,6 +61,7 @@ interface EmailVaultViewProps {
     resetAt: string;
   }) => void;
   onChangeAssignment: (accountId: string, assignment: AssignmentStatus) => void;
+  onSetRenewDate: (accountId: string, renewDateStr: string | null) => void;
   onOpenNewMaster: () => void;
   onRenameMaster: (master: MasterGroup) => void;
   onDeleteMaster: (masterId: string) => void;
@@ -108,6 +109,7 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
   onCycleLinkColor,
   onAddEmailToMaster,
   onChangeAssignment,
+  onSetRenewDate,
   onOpenNewMaster,
   onRenameMaster,
   onDeleteMaster,
@@ -329,11 +331,12 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
               <button
                 type="button"
                 onClick={onExportUnifiedBackup}
-                aria-label="Export unified JSON backup"
+                title="Export everything: all tasks, masters, emails, renew dates, alerts & settings"
+                aria-label="Export everything (tasks, emails, masters, alerts, and settings)"
                 className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-200 hover:text-white apple-btn-glass rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#7279FF] cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
-                <span>Export</span>
+                <span>Export All</span>
               </button>
               <button
                 type="button"
@@ -474,6 +477,7 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
                 onCycleLinkColor={onCycleLinkColor}
                 onAddEmailToMaster={onAddEmailToMaster}
                 onChangeAssignment={onChangeAssignment}
+                onSetRenewDate={onSetRenewDate}
                 onRenameMaster={onRenameMaster}
                 onDeleteMaster={onDeleteMaster}
                 onEditAccount={onEditAccount}

@@ -145,7 +145,7 @@ test('createTaskDraftFromVaultAccount pre-fills high priority for markedRed acco
   assert.equal(draft.title, 'Daily Script Gen');
   assert.equal(draft.email, 'script.lead@studio.io');
   assert.equal(draft.priority, 'high');
-  assert.equal(draft.repeatDaily, true);
+  assert.equal(draft.repeatDaily, false);
   assert.equal(draft.notes, 'Master: DD Script');
   assert.equal(draft.reminderTime, extractTimeHHMM(sampleAccounts[0].resetAt));
 });
@@ -224,45 +224,117 @@ test('searchUnifiedWorkspace matches across tasks, vault accounts, and master gr
   assert.equal(results.masters[0].name, 'Client Outreach');
 });
 
-test('serializeUnifiedBackup and parseUnifiedBackup round-trip unified DayVault backup', () => {
+test('serializeUnifiedBackup and parseUnifiedBackup round-trip complete DayVault workspace losslessly', () => {
   const tasks: Task[] = [
     {
       id: 't1',
       title: 'Check outreach queue',
       email: 'outreach@northstar.io',
-      priority: 'medium',
+      priority: 'urgent',
       dueDate: '2026-12-07',
       reminderTime: '14:00',
-      repeatDaily: true,
-      notes: '',
+      repeatDaily: false,
+      notes: 'Follow up with leads',
       completed: false,
       completedAt: null,
       createdAt: '2026-12-07T00:00:00.000Z',
       lastNotifiedDate: null,
       snoozedUntil: null,
+      accentColor: 'amber',
+      visualTheme: 'work',
+      customImageUrl: 'https://example.com/cover.jpg',
+    },
+    {
+      id: 't2',
+      title: 'Personal task without email',
+      email: '',
+      priority: 'high',
+      dueDate: '2026-12-05',
+      reminderTime: '',
+      repeatDaily: false,
+      notes: '',
+      completed: true,
+      completedAt: '2026-12-05T11:20:00.000Z',
+      createdAt: '2026-12-05T08:00:00.000Z',
+      lastNotifiedDate: null,
+      snoozedUntil: null,
+      accentColor: 'teal',
     },
   ];
+
+  const accountsWithRenew: EmailAccount[] = [
+    sampleAccounts[0],
+    {
+      ...sampleAccounts[1],
+      assignment: 'limit_end',
+      renewAt: '2026-12-24T18:30:00.000Z',
+    },
+  ];
+
+  const alerts = [
+    {
+      id: 'al-1',
+      accountId: 'a1',
+      masterName: 'DD Script',
+      taskName: 'Daily Script Gen',
+      email: 'script.lead@studio.io',
+      triggeredAt: '2026-12-07T09:00:00.000Z',
+      read: false,
+      reason: 'renew' as const,
+    },
+  ];
+
+  const externalDir: EmailTimeEntry[] = [
+    {
+      email: 'external.backup@example.com',
+      reminderTime: '16:45',
+      dueDate: '2026-12-07',
+      resetAt: '',
+    },
+  ];
+
+  const fullSettings: AppSettings = {
+    ...sampleSettings,
+    syncUrl: 'https://backup.example.com/dayvault.json',
+    autoSyncMinutes: 5,
+  };
 
   const nowMs = Date.parse('2026-12-07T10:00:00.000Z');
   const raw = serializeUnifiedBackup(
     {
       masters: sampleMasters,
-      accounts: sampleAccounts,
-      resetAlerts: [],
+      accounts: accountsWithRenew,
+      resetAlerts: alerts,
       tasks,
-      externalEmailDirectory: [],
-      settings: sampleSettings,
+      externalEmailDirectory: externalDir,
+      settings: fullSettings,
+      sortBy: 'custom',
     },
     nowMs
   );
 
   const parsed = parseUnifiedBackup(raw, '', nowMs);
   assert.equal(parsed.ok, true);
-  if (parsed.ok) {
-    assert.equal(parsed.kind, 'unified');
+  if (parsed.ok && parsed.kind === 'unified') {
     assert.equal(parsed.masters.length, 2);
     assert.equal(parsed.accounts.length, 2);
-    assert.equal(parsed.tasks.length, 1);
+    assert.equal(parsed.accounts[1].assignment, 'limit_end');
+    assert.equal(parsed.accounts[1].renewAt, '2026-12-24T18:30:00.000Z');
+    assert.equal(parsed.resetAlerts.length, 1);
+    assert.equal(parsed.resetAlerts[0].reason, 'renew');
+    assert.equal(parsed.tasks.length, 2);
+    assert.equal(parsed.tasks[0].accentColor, 'amber');
+    assert.equal(parsed.tasks[0].visualTheme, 'work');
+    assert.equal(parsed.tasks[0].customImageUrl, 'https://example.com/cover.jpg');
+    assert.equal(parsed.tasks[0].repeatDaily, false);
+    assert.equal(parsed.tasks[1].email, '');
+    assert.equal(parsed.tasks[1].completed, true);
+    assert.equal(parsed.tasks[1].completedAt, '2026-12-05T11:20:00.000Z');
+    assert.equal(parsed.externalEmailDirectory.length, 1);
+    assert.equal(parsed.externalEmailDirectory[0].email, 'external.backup@example.com');
+    assert.equal(parsed.settings?.syncUrl, 'https://backup.example.com/dayvault.json');
+    assert.equal(parsed.settings?.autoSyncMinutes, 5);
+    assert.equal(parsed.sortBy, 'custom');
   }
 });
 

@@ -5,6 +5,8 @@ import type {
   Priority,
   SyncMergeResult,
   Task,
+  TaskAccent,
+  TaskVisualThemeId,
 } from '../types/task';
 import { getLocalDateKey, isValidEmail } from './taskLogic';
 
@@ -395,7 +397,13 @@ function normalizeTaskRecords(
       'contact',
       'address',
     ]);
-    const email = isValidEmail(emailRaw) ? emailRaw : topEmail || fallbackEmail;
+    const hasExplicitEmptyEmail =
+      'email' in rec && typeof rec.email === 'string' && rec.email.trim() === '';
+    const email = isValidEmail(emailRaw)
+      ? emailRaw
+      : hasExplicitEmptyEmail
+        ? ''
+        : topEmail || fallbackEmail;
 
     const explicitTitle = pickFirstString(rec, [
       'title',
@@ -443,7 +451,7 @@ function normalizeTaskRecords(
     const dueDate = extractDateKey(rawDate, todayKey);
 
     const priority = normalizePriority(rec.priority ?? rec.level ?? rec.urgency ?? rec.tag);
-    const repeatDaily = pickBoolean(rec, ['repeatDaily', 'daily', 'recurring', 'repeat'], true);
+    const repeatDaily = pickBoolean(rec, ['repeatDaily', 'daily', 'recurring', 'repeat'], false);
     const completed = pickBoolean(rec, ['completed', 'done', 'isDone', 'status'], false);
 
     const explicitKey = pickFirstString(rec, ['syncKey', 'id', '_id', 'uid']);
@@ -453,6 +461,13 @@ function normalizeTaskRecords(
 
     const idRaw = pickFirstString(rec, ['id', '_id']);
     const id = idRaw || `sync-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const preservedCompletedAt =
+      completed && typeof rec.completedAt === 'string' && !Number.isNaN(Date.parse(rec.completedAt))
+        ? rec.completedAt
+        : completed
+          ? now.toISOString()
+          : null;
 
     normalizedTasks.push({
       id,
@@ -464,14 +479,26 @@ function normalizeTaskRecords(
       repeatDaily,
       notes: notes.slice(0, 500),
       completed,
-      completedAt: completed ? now.toISOString() : null,
+      completedAt: preservedCompletedAt,
       createdAt:
         typeof rec.createdAt === 'string' && !Number.isNaN(Date.parse(rec.createdAt))
           ? rec.createdAt
           : now.toISOString(),
       lastNotifiedDate: typeof rec.lastNotifiedDate === 'string' ? rec.lastNotifiedDate : null,
-      snoozedUntil: null,
+      snoozedUntil:
+        typeof rec.snoozedUntil === 'string' && !Number.isNaN(Date.parse(rec.snoozedUntil))
+          ? rec.snoozedUntil
+          : null,
       syncKey,
+      ...(typeof rec.accentColor === 'string' && rec.accentColor
+        ? { accentColor: rec.accentColor as TaskAccent }
+        : {}),
+      ...(typeof rec.visualTheme === 'string' && rec.visualTheme
+        ? { visualTheme: rec.visualTheme as TaskVisualThemeId }
+        : {}),
+      ...(typeof rec.customImageUrl === 'string'
+        ? { customImageUrl: rec.customImageUrl }
+        : {}),
     });
   });
 
@@ -649,6 +676,11 @@ export function mergeSyncedTasks(
     const nextPriority = incoming.priority;
     const nextCompleted = current.completed || incoming.completed;
 
+    const nextAccentColor = incoming.accentColor ?? current.accentColor;
+    const nextVisualTheme = incoming.visualTheme ?? current.visualTheme;
+    const nextCustomImageUrl =
+      incoming.customImageUrl !== undefined ? incoming.customImageUrl : current.customImageUrl;
+
     const didChange =
       current.title !== incoming.title ||
       current.email !== nextEmail ||
@@ -656,7 +688,11 @@ export function mergeSyncedTasks(
       current.notes !== nextNotes ||
       current.dueDate !== nextDate ||
       current.priority !== nextPriority ||
-      current.completed !== nextCompleted;
+      current.completed !== nextCompleted ||
+      current.repeatDaily !== incoming.repeatDaily ||
+      current.accentColor !== nextAccentColor ||
+      current.visualTheme !== nextVisualTheme ||
+      current.customImageUrl !== nextCustomImageUrl;
 
     if (didChange) {
       merged[matchIdx] = {
@@ -667,9 +703,13 @@ export function mergeSyncedTasks(
         notes: nextNotes,
         dueDate: nextDate,
         priority: nextPriority,
+        repeatDaily: incoming.repeatDaily,
         completed: nextCompleted,
         completedAt: nextCompleted ? current.completedAt || incoming.completedAt : null,
         syncKey: current.syncKey || incoming.syncKey,
+        accentColor: nextAccentColor,
+        visualTheme: nextVisualTheme,
+        customImageUrl: nextCustomImageUrl,
       };
       updated += 1;
     } else {

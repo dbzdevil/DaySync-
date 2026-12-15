@@ -5,7 +5,7 @@ import type {
   ResetAlert,
   UserPreferences,
 } from '../types/account';
-import type { AppSettings, EmailTimeEntry, Task, TaskDraft } from '../types/task';
+import type { AppSettings, EmailTimeEntry, SortOption, Task, TaskDraft } from '../types/task';
 import { getAccountStatus, parseWorkspaceBackup } from './resetLogic';
 import {
   extractDateKey,
@@ -34,11 +34,13 @@ export interface UnifiedBackupPayload {
   exportedAt: string;
   savedEmail: string;
   settings: AppSettings;
+  sortBy?: SortOption;
   masters: MasterGroup[];
   accounts: EmailAccount[];
   resetAlerts: ResetAlert[];
   tasks: Task[];
   emailDirectory: EmailTimeEntry[];
+  externalEmailDirectory: EmailTimeEntry[];
 }
 
 export type UnifiedBackupImportResult =
@@ -50,7 +52,10 @@ export type UnifiedBackupImportResult =
       resetAlerts: ResetAlert[];
       tasks: Task[];
       directoryEntries: EmailTimeEntry[];
+      externalEmailDirectory: EmailTimeEntry[];
       discoveredEmail: string | null;
+      settings?: Partial<AppSettings>;
+      sortBy?: SortOption;
       prefs?: Partial<UserPreferences>;
     }
   | {
@@ -330,7 +335,7 @@ export function createTaskDraftFromVaultAccount(
     priority: account.markedRed || account.assignment === 'limit_end' ? 'high' : 'medium',
     dueDate: todayKey,
     reminderTime,
-    repeatDaily: true,
+    repeatDaily: false,
     notes: `Master: ${cleanMaster}`,
   };
 }
@@ -346,6 +351,7 @@ export function serializeUnifiedBackup(
     tasks: Task[];
     externalEmailDirectory: EmailTimeEntry[];
     settings: AppSettings;
+    sortBy?: SortOption;
   },
   nowMs: number = Date.now()
 ): string {
@@ -363,11 +369,13 @@ export function serializeUnifiedBackup(
     exportedAt: new Date(nowMs).toISOString(),
     savedEmail: state.settings.savedEmail,
     settings: state.settings,
+    ...(state.sortBy ? { sortBy: state.sortBy } : {}),
     masters: state.masters,
     accounts: state.accounts,
     resetAlerts: state.resetAlerts,
     tasks: state.tasks,
     emailDirectory: combinedDirectory,
+    externalEmailDirectory: state.externalEmailDirectory,
   };
 
   return JSON.stringify(payload, null, 2);
@@ -443,6 +451,51 @@ export function parseUnifiedBackup(
         new Date(nowMs)
       );
 
+      const rawSettings =
+        record.settings && typeof record.settings === 'object' && !Array.isArray(record.settings)
+          ? (record.settings as Record<string, unknown>)
+          : null;
+
+      const parsedSettings: Partial<AppSettings> = {};
+      if (rawSettings) {
+        if (typeof rawSettings.savedEmail === 'string') {
+          parsedSettings.savedEmail = rawSettings.savedEmail;
+        }
+        if (typeof rawSettings.pushEnabled === 'boolean') {
+          parsedSettings.pushEnabled = rawSettings.pushEnabled;
+        }
+        if (typeof rawSettings.soundEnabled === 'boolean') {
+          parsedSettings.soundEnabled = rawSettings.soundEnabled;
+        }
+        if (typeof rawSettings.syncUrl === 'string') {
+          parsedSettings.syncUrl = rawSettings.syncUrl;
+        }
+        if (typeof rawSettings.autoSyncMinutes === 'number' && Number.isFinite(rawSettings.autoSyncMinutes)) {
+          parsedSettings.autoSyncMinutes = rawSettings.autoSyncMinutes;
+        }
+      }
+
+      const rawExternalDir = Array.isArray(record.externalEmailDirectory)
+        ? record.externalEmailDirectory
+        : [];
+      const externalDirParsed =
+        rawExternalDir.length > 0
+          ? parseSyncedJson(
+              JSON.stringify({
+                app: 'DayRecall',
+                tasks: [],
+                emailDirectory: rawExternalDir,
+              }),
+              '',
+              new Date(nowMs)
+            )
+          : null;
+
+      const parsedSortBy: SortOption | undefined =
+        record.sortBy === 'priority' || record.sortBy === 'time' || record.sortBy === 'custom'
+          ? record.sortBy
+          : undefined;
+
       return {
         ok: true,
         kind: 'unified',
@@ -451,7 +504,20 @@ export function parseUnifiedBackup(
         resetAlerts: vaultParsed.data.alerts,
         tasks: taskParsed.error ? [] : taskParsed.tasks,
         directoryEntries: taskParsed.error ? [] : taskParsed.directoryEntries,
+        externalEmailDirectory:
+          externalDirParsed && !externalDirParsed.error
+            ? externalDirParsed.directoryEntries
+            : taskParsed.error
+              ? []
+              : taskParsed.directoryEntries.filter(
+                  (entry) =>
+                    !vaultParsed.data.accounts.some(
+                      (acc) => acc.email.trim().toLowerCase() === entry.email.trim().toLowerCase()
+                    )
+                ),
         discoveredEmail: taskParsed.error ? null : taskParsed.discoveredEmail,
+        settings: Object.keys(parsedSettings).length > 0 ? parsedSettings : undefined,
+        sortBy: parsedSortBy,
         prefs: vaultParsed.data.prefs,
       };
     }

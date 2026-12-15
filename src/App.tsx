@@ -26,7 +26,6 @@ import { DailyProgressRing } from './components/DailyProgressRing';
 import { EmailVaultView } from './components/EmailVaultView';
 import { MasterModal } from './components/MasterModal';
 import { NotificationsModal } from './components/NotificationsModal';
-import { PushAlertStack } from './components/PushAlertStack';
 import { QuickAddPanel } from './components/QuickAddPanel';
 import { ResetAlertsPopover } from './components/ResetAlertsPopover';
 import { Sidebar } from './components/Sidebar';
@@ -46,7 +45,6 @@ import type {
   AppSettings,
   EmailTimeEntry,
   Priority,
-  PushAlertItem,
   SortOption,
   Task,
   TaskDraft,
@@ -56,9 +54,7 @@ import type {
 } from './types/task';
 import {
   getBrowserNotificationPermission,
-  playNotificationChime,
   requestBrowserNotificationPermission,
-  sendBrowserPushNotification,
   type BrowserNotificationPermission,
 } from './utils/notifications';
 import {
@@ -67,8 +63,8 @@ import {
   dismissResetReady,
   filterAccounts,
   formatCountdown,
-  formatFixedDailyIstClock,
   formatIstTime12h,
+  formatRenewDateLabel,
   generateId,
   getAccountStatus,
   getIstDateStr,
@@ -78,6 +74,7 @@ import {
   processDueResets,
   reorderAccountInMaster,
   reorderMasters,
+  setAccountRenewDate,
   toggleAccountAlertEnabled,
   toggleAccountMarkedRed,
   unlinkAccount,
@@ -93,10 +90,8 @@ import {
   computeTaskStats,
   createTask,
   filterAndSortTasks,
-  findDueReminderTasks,
   formatRelativeCountdown,
   formatTimeDisplay,
-  getCurrentTimeHHMM,
   getLocalDateKey,
   isTaskForToday,
   pickNextAccentColor,
@@ -208,9 +203,8 @@ export default function App() {
   const [draggedMasterId, setDraggedMasterId] = useState<string | null>(null);
   const [dragOverMasterId, setDragOverMasterId] = useState<string | null>(null);
 
-  // Clock & Live Alerts
+  // Clock & Live UI Feedback
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [alerts, setAlerts] = useState<PushAlertItem[]>([]);
   const [deletedUndo, setDeletedUndo] = useState<Task | null>(null);
   const [forcedPriority, setForcedPriority] = useState<Priority | null>(null);
   const [pendingQuickAddDraft, setPendingQuickAddDraft] = useState<{
@@ -226,9 +220,7 @@ export default function App() {
     type: 'success' | 'error';
     message: string;
   } | null>(null);
-  const [bannerMessage, setBannerMessage] = useState<string | null>(
-    initial.didAutoReset ? 'New day detected — your daily routine tasks have been reset.' : null
-  );
+  const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<BrowserNotificationPermission>(() => getBrowserNotificationPermission());
 
@@ -348,44 +340,8 @@ export default function App() {
     return `${weekday} ${day} ${month}`;
   }, [nowDate]);
 
-  const triggerPushAlert = useCallback(
-    (payload: {
-      taskId?: string;
-      accountId?: string;
-      kind?: 'task' | 'vault_reset';
-      masterName?: string;
-      title: string;
-      body: string;
-      priority?: Priority;
-      email?: string;
-    }) => {
-      const nowTime = formatTimeDisplay(getCurrentTimeHHMM());
-      const item: PushAlertItem = {
-        id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        taskId: payload.taskId,
-        accountId: payload.accountId,
-        kind: payload.kind ?? 'task',
-        masterName: payload.masterName,
-        title: payload.title,
-        body: payload.body,
-        priority: payload.priority,
-        email: payload.email,
-        timestamp: nowTime,
-      };
-
-      setAlerts((prev) => [item, ...prev].slice(0, 4));
-
-      if (settingsRef.current.soundEnabled) {
-        playNotificationChime();
-      }
-      if (settingsRef.current.pushEnabled) {
-        sendBrowserPushNotification(payload.title, payload.body);
-      }
-    },
-    []
-  );
-
-  // Unified Vault Reset Detector: checks IST resets every second across all views!
+  // Unified Vault Reset Detector: updates in-app Limit Reset badges & Alerts log silently
+  // (No floating popups or OS push notifications when waking/reopening the laptop)
   useEffect(() => {
     const { nextAccounts, newAlerts, didChange } = processDueResets(
       accounts,
@@ -410,55 +366,7 @@ export default function App() {
     if (newAlerts.length === 0) return;
 
     setResetAlerts((prev) => [...newAlerts, ...prev].slice(0, 50));
-
-    for (const item of newAlerts) {
-      triggerPushAlert({
-        accountId: item.accountId,
-        kind: 'vault_reset',
-        masterName: item.masterName,
-        title: `Limit Reset Ready`,
-        body: `${item.taskName} · Auto-looped to ${formatFixedDailyIstClock(item.triggeredAt)} IST`,
-        email: item.email,
-      });
-    }
-  }, [accounts, nowMs, mastersById, triggerPushAlert]);
-
-  // Unified Task Reminder Detector: checks due tasks every 10 seconds across all views!
-  useEffect(() => {
-    const checkDueReminders = () => {
-      if (!settingsRef.current.pushEnabled) return;
-      const now = new Date();
-      const currentTodayKey = getLocalDateKey(now);
-      const dueTasks = findDueReminderTasks(tasksRef.current, now);
-      if (dueTasks.length === 0) return;
-
-      const dueIds = new Set(dueTasks.map((t) => t.id));
-      setTasks((prev) =>
-        prev.map((task) =>
-          dueIds.has(task.id)
-            ? { ...task, lastNotifiedDate: currentTodayKey, snoozedUntil: null }
-            : task
-        )
-      );
-
-      dueTasks.forEach((task) => {
-        const emailSuffix = task.email ? ` · ${task.email}` : '';
-        triggerPushAlert({
-          taskId: task.id,
-          kind: 'task',
-          title: `Reminder: ${task.title}`,
-          body: `${PRIORITY_LABEL[task.priority]} priority · ${formatTimeDisplay(
-            task.reminderTime
-          )}${emailSuffix}`,
-          priority: task.priority,
-          email: task.email,
-        });
-      });
-    };
-
-    const intervalId = window.setInterval(checkDueReminders, 10_000);
-    return () => window.clearInterval(intervalId);
-  }, [triggerPushAlert]);
+  }, [accounts, nowMs, mastersById]);
 
   // Global keyboard shortcuts: ⌘K / Ctrl+K -> Command Palette, N -> Quick add, / -> Search
   useEffect(() => {
@@ -823,7 +731,6 @@ export default function App() {
   const handleDeleteTask = useCallback((id: string) => {
     const target = tasksRef.current.find((task) => task.id === id) ?? null;
     setTasks((prev) => prev.filter((task) => task.id !== id));
-    setAlerts((prev) => prev.filter((alert) => alert.taskId !== id));
     if (target) {
       if (undoTimerRef.current) {
         window.clearTimeout(undoTimerRef.current);
@@ -977,6 +884,7 @@ export default function App() {
       assignment: AssignmentStatus;
       alertEnabled: boolean;
       resetAt: string;
+      renewAt: string | null;
     }) => {
       const master = ensureMasterByName(payload.masterName);
       const isFuture = Date.parse(payload.resetAt) > Date.now();
@@ -993,6 +901,7 @@ export default function App() {
                 assignment: payload.assignment,
                 alertEnabled: payload.alertEnabled,
                 resetAt: payload.resetAt,
+                renewAt: payload.renewAt,
                 lastResetAt: isFuture ? null : acc.lastResetAt,
                 notifiedAt: isFuture ? null : acc.notifiedAt,
               }
@@ -1008,6 +917,7 @@ export default function App() {
           markedRed: false,
           alertEnabled: payload.alertEnabled,
           resetAt: payload.resetAt,
+          renewAt: payload.renewAt,
           notifiedAt: null,
           acknowledgedAt: null,
           createdAt: new Date().toISOString(),
@@ -1020,6 +930,28 @@ export default function App() {
       setEditingAccount(null);
     },
     [ensureMasterByName, applyVaultAccountsUpdate]
+  );
+
+  const handleSetAccountRenewDate = useCallback(
+    (accountId: string, renewDateStr: string | null) => {
+      const nextAccounts = setAccountRenewDate(accountsRef.current, accountId, renewDateStr);
+      const updatedAcc = nextAccounts.find((a) => a.id === accountId);
+      setAccounts(nextAccounts);
+
+      if (bannerTimerRef.current) {
+        window.clearTimeout(bannerTimerRef.current);
+      }
+      if (renewDateStr && updatedAcc?.renewAt) {
+        const label = formatRenewDateLabel(updatedAcc.renewAt, Date.now());
+        setBannerMessage(`Renew date set for ${updatedAcc.email} (${label}).`);
+      } else if (updatedAcc) {
+        setBannerMessage(`Renew date cleared for ${updatedAcc.email}.`);
+      }
+      bannerTimerRef.current = window.setTimeout(() => {
+        setBannerMessage(null);
+      }, 3200);
+    },
+    []
   );
 
   const handleSaveMaster = useCallback(
@@ -1057,19 +989,17 @@ export default function App() {
     setNotificationPermission(result);
     if (result === 'granted') {
       setSettings((prev) => ({ ...prev, pushEnabled: true }));
-      triggerPushAlert({
-        title: 'Push notifications enabled',
-        body: `Unified task & Vault reset alerts are active${
-          settingsRef.current.savedEmail ? ` for ${settingsRef.current.savedEmail}` : ''
-        }.`,
-        email: settingsRef.current.savedEmail,
-      });
+      setBannerMessage('Browser notification permission saved (popups stay quiet in-app).');
     } else if (result === 'denied') {
-      setBannerMessage(
-        'Browser notifications are blocked. In-app reminder popups will still alert you here.'
-      );
+      setBannerMessage('Browser notifications are off. Alerts remain visible inside the app.');
     }
-  }, [triggerPushAlert]);
+    if (bannerTimerRef.current) {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    bannerTimerRef.current = window.setTimeout(() => {
+      setBannerMessage(null);
+    }, 3600);
+  }, []);
 
   const handleTogglePushEnabled = useCallback(() => {
     setSettings((prev) => ({ ...prev, pushEnabled: !prev.pushEnabled }));
@@ -1081,37 +1011,35 @@ export default function App() {
 
   const handleSendTestNotification = useCallback(() => {
     const pendingCount = stats.pending;
-    triggerPushAlert({
-      title: 'DayVault Unified Alert',
-      body:
-        pendingCount > 0
-          ? `${pendingCount} pending ${pendingCount === 1 ? 'task' : 'tasks'} · ${
-              accounts.length
-            } Vault ${accounts.length === 1 ? 'email' : 'emails'} monitored.`
-          : `All tasks done today · ${accounts.length} Vault emails monitored.`,
-      priority: stats.highPriorityPending > 0 ? 'high' : 'medium',
-      email: settings.savedEmail,
-    });
-  }, [stats.pending, stats.highPriorityPending, accounts.length, settings.savedEmail, triggerPushAlert]);
+    if (bannerTimerRef.current) {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    setBannerMessage(
+      pendingCount > 0
+        ? `In-app status: ${pendingCount} pending ${pendingCount === 1 ? 'task' : 'tasks'} · ${
+            accounts.length
+          } Vault ${accounts.length === 1 ? 'email' : 'emails'} tracked.`
+        : `In-app status: All tasks done · ${accounts.length} Vault emails tracked.`
+    );
+    bannerTimerRef.current = window.setTimeout(() => {
+      setBannerMessage(null);
+    }, 3600);
+  }, [stats.pending, accounts.length]);
 
-  const handleRemindTaskNow = useCallback(
-    (task: Task) => {
-      const emailPart = task.email ? ` · ${task.email}` : '';
-      triggerPushAlert({
-        taskId: task.id,
-        kind: 'task',
-        title: task.title,
-        body: `${
-          task.reminderTime
-            ? `Scheduled for ${formatTimeDisplay(task.reminderTime)}`
-            : 'Daily task reminder'
-        }${emailPart}`,
-        priority: task.priority,
-        email: task.email,
-      });
-    },
-    [triggerPushAlert]
-  );
+  const handleRemindTaskNow = useCallback((task: Task) => {
+    setSpotlitTaskId(task.id);
+    if (bannerTimerRef.current) {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    setBannerMessage(
+      `Focused "${task.title}"${
+        task.reminderTime ? ` · ${formatTimeDisplay(task.reminderTime)}` : ''
+      }`
+    );
+    bannerTimerRef.current = window.setTimeout(() => {
+      setBannerMessage(null);
+    }, 3200);
+  }, []);
 
   const handleCopyDigest = useCallback(async () => {
     try {
@@ -1132,36 +1060,6 @@ export default function App() {
     window.setTimeout(() => setBannerMessage(null), 4000);
   }, []);
 
-  const handleSnoozeTask = useCallback((taskId: string, alertId: string) => {
-    const snoozeUntil = new Date(Date.now() + 10 * 60_000).toISOString();
-    setTasks((prev) =>
-      prev.map((task) => (task.id === taskId ? { ...task, snoozedUntil: snoozeUntil } : task))
-    );
-    setAlerts((prev) => prev.filter((a) => a.id !== alertId));
-    setBannerMessage('Reminder snoozed for 10 minutes.');
-    window.setTimeout(() => setBannerMessage(null), 3000);
-  }, []);
-
-  const handleCompleteFromAlert = useCallback(
-    (taskId: string, alertId: string) => {
-      handleToggleComplete(taskId);
-      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
-    },
-    [handleToggleComplete]
-  );
-
-  const handleDismissAlert = useCallback((alertId: string) => {
-    setAlerts((prev) => prev.filter((a) => a.id !== alertId));
-  }, []);
-
-  const handleOpenVaultFromAlert = useCallback(
-    (email: string, alertId: string) => {
-      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
-      handleJumpToVaultEmail(email);
-    },
-    [handleJumpToVaultEmail]
-  );
-
   // Unified Export & Multi-Format Import (DayVault + Legacy Daily Workspace + Legacy DayRecall)
   const handleExportUnifiedJson = useCallback(() => {
     const content = serializeUnifiedBackup(
@@ -1172,10 +1070,11 @@ export default function App() {
         tasks: tasksRef.current,
         externalEmailDirectory: externalDirRef.current,
         settings: settingsRef.current,
+        sortBy,
       },
       Date.now()
     );
-    const filename = `dayvault-backup-${getIstDateStr(Date.now())}.json`;
+    const filename = `dayvault-full-backup-${getIstDateStr(Date.now())}.json`;
     const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1186,11 +1085,11 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    const msg = `Exported unified backup (${filename}) · ${tasksRef.current.length} tasks, ${mastersRef.current.length} masters, ${accountsRef.current.length} emails.`;
+    const msg = `Exported everything (${filename}) · ${tasksRef.current.length} tasks, ${mastersRef.current.length} masters, ${accountsRef.current.length} emails, ${resetAlertsRef.current.length} alerts & settings.`;
     setBannerMessage(msg);
     setVaultBackupFeedback({ type: 'success', message: msg });
-    window.setTimeout(() => setBannerMessage(null), 4000);
-  }, []);
+    window.setTimeout(() => setBannerMessage(null), 4500);
+  }, [sortBy]);
 
   const handleCopyUnifiedJson = useCallback(async () => {
     const content = serializeUnifiedBackup(
@@ -1201,6 +1100,7 @@ export default function App() {
         tasks: tasksRef.current,
         externalEmailDirectory: externalDirRef.current,
         settings: settingsRef.current,
+        sortBy,
       },
       Date.now()
     );
@@ -1211,7 +1111,7 @@ export default function App() {
     } catch {
       setBannerMessage('Clipboard unavailable — use Export JSON to save the file.');
     }
-  }, []);
+  }, [sortBy]);
 
   const handleSyncRawJson = useCallback(
     (rawJson: string, sourceLabel: string): { ok: boolean; message: string } => {
@@ -1239,22 +1139,36 @@ export default function App() {
         );
         setTasks(syncedTasks.tasks);
 
-        if (parsed.directoryEntries.length > 0) {
-          const mergedDir = mergeEmailDirectory(externalDirRef.current, parsed.directoryEntries);
+        if (parsed.externalEmailDirectory.length > 0) {
+          const mergedDir = mergeEmailDirectory(
+            externalDirRef.current,
+            parsed.externalEmailDirectory
+          );
           setExternalEmailDirectory(mergedDir.directory);
+        }
+
+        if (parsed.sortBy) {
+          setSortBy(parsed.sortBy);
         }
 
         setSettings((prev) => ({
           ...prev,
-          savedEmail: prev.savedEmail || mergedTasks.discoveredEmail || '',
-          soundEnabled: parsed.prefs?.soundEnabled ?? prev.soundEnabled,
-          pushEnabled: parsed.prefs?.desktopAlertsEnabled ?? prev.pushEnabled,
+          savedEmail:
+            parsed.settings?.savedEmail !== undefined
+              ? parsed.settings.savedEmail
+              : prev.savedEmail || mergedTasks.discoveredEmail || '',
+          syncUrl: parsed.settings?.syncUrl ?? prev.syncUrl,
+          autoSyncMinutes: parsed.settings?.autoSyncMinutes ?? prev.autoSyncMinutes,
+          soundEnabled:
+            parsed.settings?.soundEnabled ?? parsed.prefs?.soundEnabled ?? prev.soundEnabled,
+          pushEnabled:
+            parsed.settings?.pushEnabled ?? parsed.prefs?.desktopAlertsEnabled ?? prev.pushEnabled,
           lastSyncedAt: new Date().toISOString(),
         }));
 
         return {
           ok: true,
-          message: `Restored unified DayVault backup from ${sourceLabel}: ${parsed.masters.length} masters, ${parsed.accounts.length} Vault emails, ${syncedTasks.tasks.length} tasks synced.`,
+          message: `Restored full DayVault backup from ${sourceLabel}: ${parsed.masters.length} masters, ${parsed.accounts.length} emails, ${syncedTasks.tasks.length} tasks, ${parsed.resetAlerts.length} alerts & settings.`,
         };
       }
 
@@ -1369,7 +1283,6 @@ export default function App() {
     setAccounts([]);
     setResetAlerts([]);
     setExternalEmailDirectory([]);
-    setAlerts([]);
     setDeletedUndo(null);
     setPendingQuickAddDraft(null);
     setSearchQuery('');
@@ -1455,7 +1368,6 @@ export default function App() {
   const handleMarkAllNotifications = useCallback(() => {
     setResetAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
     setAccounts((prev) => dismissAllResetReady(prev, Date.now()));
-    setAlerts([]);
     showStatusToast('All reset alerts marked read.');
   }, [showStatusToast]);
 
@@ -1540,7 +1452,7 @@ export default function App() {
                 accounts={accounts}
                 mastersById={mastersById}
                 resetAlerts={resetAlerts}
-                liveAlertsCount={alerts.length}
+                liveAlertsCount={0}
                 nowMs={nowMs}
                 linkedTaskEmails={linkedTaskEmails}
                 onMarkAll={handleMarkAllNotifications}
@@ -1625,6 +1537,7 @@ export default function App() {
                     prev.map((acc) => (acc.id === accountId ? { ...acc, assignment } : acc))
                   )
                 }
+                onSetRenewDate={handleSetAccountRenewDate}
                 onOpenNewMaster={() => {
                   setEditingMaster(null);
                   setMasterModalOpen(true);
@@ -1652,7 +1565,7 @@ export default function App() {
                       accounts={accounts}
                       mastersById={mastersById}
                       resetAlerts={resetAlerts}
-                      liveAlertsCount={alerts.length}
+                      liveAlertsCount={0}
                       nowMs={nowMs}
                       linkedTaskEmails={linkedTaskEmails}
                       onMarkAll={handleMarkAllNotifications}
@@ -1717,7 +1630,7 @@ export default function App() {
                       accounts={accounts}
                       mastersById={mastersById}
                       resetAlerts={resetAlerts}
-                      liveAlertsCount={alerts.length}
+                      liveAlertsCount={0}
                       nowMs={nowMs}
                       linkedTaskEmails={linkedTaskEmails}
                       onMarkAll={handleMarkAllNotifications}
@@ -2099,6 +2012,7 @@ export default function App() {
                     }
                     onSendToTasks={handleSendVaultAccountToTasks}
                     onFocusLinkedTaskByEmail={handleFocusLinkedTaskByEmail}
+                    onEmailCopied={handleEmailCopied}
                   />
 
                   <QuickAddPanel
@@ -2338,16 +2252,6 @@ export default function App() {
           </button>
         </div>
       )}
-
-      {/* Unified Live Push Notification Toast Stack (Task Reminders + Vault Limit Resets) */}
-      <PushAlertStack
-        alerts={alerts}
-        onDismiss={handleDismissAlert}
-        onCompleteTask={handleCompleteFromAlert}
-        onSnoozeTask={handleSnoozeTask}
-        onOpenVaultEmail={handleOpenVaultFromAlert}
-        onEmailCopied={handleEmailCopied}
-      />
     </div>
   );
 }

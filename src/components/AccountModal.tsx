@@ -1,7 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { AssignmentStatus, EmailAccount, MasterGroup } from '../types/account';
-import { computeNextDailyIstOccurrence } from '../utils/resetLogic';
+import {
+  buildRenewIsoFromIstDate,
+  computeNextDailyIstOccurrence,
+  getRenewIstDateStr,
+} from '../utils/resetLogic';
 import { IstTimePicker } from './IstTimePicker';
 
 interface AccountModalProps {
@@ -17,6 +21,7 @@ interface AccountModalProps {
     assignment: AssignmentStatus;
     alertEnabled: boolean;
     resetAt: string;
+    renewAt: string | null;
   }) => void;
 }
 
@@ -35,6 +40,7 @@ export function AccountModal({
   const [resetIso, setResetIso] = useState(() =>
     computeNextDailyIstOccurrence(7, 0, 'PM', Date.now()),
   );
+  const [renewDateStr, setRenewDateStr] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,6 +54,7 @@ export function AccountModal({
       setAssignment(editingAccount.assignment ?? 'assigned');
       setAlertEnabled(editingAccount.alertEnabled !== false);
       setResetIso(editingAccount.resetAt);
+      setRenewDateStr(getRenewIstDateStr(editingAccount.renewAt));
     } else {
       setMasterName(masters[0]?.name ?? '');
       setEmail('');
@@ -55,6 +62,7 @@ export function AccountModal({
       setAssignment('assigned');
       setAlertEnabled(true);
       setResetIso(computeNextDailyIstOccurrence(7, 0, 'PM', Date.now()));
+      setRenewDateStr('');
     }
   }, [open, editingAccount, masters]);
 
@@ -89,6 +97,7 @@ export function AccountModal({
       assignment,
       alertEnabled,
       resetAt: resetIso,
+      renewAt: renewDateStr.trim() ? buildRenewIsoFromIstDate(renewDateStr.trim()) : null,
     });
     onClose();
   };
@@ -212,6 +221,36 @@ export function AccountModal({
               onChangeIso={setResetIso}
               idPrefix="modal-account"
             />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="modal-renew-date"
+                className="block text-xs font-semibold text-slate-300"
+              >
+                Limit Renew Date (Optional)
+              </label>
+              {renewDateStr && (
+                <button
+                  type="button"
+                  onClick={() => setRenewDateStr('')}
+                  className="text-[11px] font-medium text-rose-300 hover:text-rose-200 cursor-pointer"
+                >
+                  Clear date
+                </button>
+              )}
+            </div>
+            <input
+              id="modal-renew-date"
+              type="date"
+              value={renewDateStr}
+              onChange={(e) => setRenewDateStr(e.target.value)}
+              className="w-full h-10 px-3 text-sm font-mono text-white bg-white/[0.06] border border-white/[0.14] rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 [color-scheme:dark]"
+            />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Auto-clears Limit End and restores this account to active when this date arrives.
+            </p>
           </div>
 
           <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-300 cursor-pointer select-none">

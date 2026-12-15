@@ -241,6 +241,79 @@ export function advanceToNextDailyIstReset(
   return computeNextDailyIstOccurrence(parts.hour12, parts.minute, parts.period, nowMs);
 }
 
+/**
+ * Converts a YYYY-MM-DD IST calendar date into an ISO timestamp at 12:00 AM IST
+ * on that date so limit renewal triggers automatically as soon as that date begins.
+ */
+export function buildRenewIsoFromIstDate(dateStr: string): string | null {
+  const trimmed = dateStr.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return null;
+  }
+  return buildIsoFromIstParts({
+    dateStr: trimmed,
+    hour12: 12,
+    minute: 0,
+    period: 'AM',
+  });
+}
+
+/**
+ * Extracts the YYYY-MM-DD IST date string from a scheduled renewAt ISO string.
+ */
+export function getRenewIstDateStr(renewAt?: string | null): string {
+  if (!renewAt) return '';
+  const ms = Date.parse(renewAt);
+  if (Number.isNaN(ms)) return '';
+  return getIstDateStr(ms);
+}
+
+/**
+ * Formats a scheduled renewAt date into a compact human-readable label (e.g. "Dec 20", "Tomorrow").
+ */
+export function formatRenewDateLabel(
+  renewAt: string,
+  nowMs: number = Date.now(),
+): string {
+  const ms = Date.parse(renewAt);
+  if (Number.isNaN(ms)) {
+    return '';
+  }
+  const shiftedTarget = getShiftedIstDate(ms);
+  const targetDateStr = formatUtcDateStr(shiftedTarget);
+  const { todayStr, tomorrowStr } = getIstTodayAndTomorrow(nowMs);
+  if (targetDateStr === todayStr) {
+    return 'Today';
+  }
+  if (targetDateStr === tomorrowStr) {
+    return 'Tomorrow';
+  }
+  const shiftedNow = getShiftedIstDate(nowMs);
+  const month = MONTH_NAMES[shiftedTarget.getUTCMonth()];
+  const day = shiftedTarget.getUTCDate();
+  if (shiftedTarget.getUTCFullYear() !== shiftedNow.getUTCFullYear()) {
+    return `${month} ${day}, ${shiftedTarget.getUTCFullYear()}`;
+  }
+  return `${month} ${day}`;
+}
+
+/**
+ * Sets or clears an account's scheduled limit renewal date (YYYY-MM-DD in IST).
+ */
+export function setAccountRenewDate(
+  accounts: EmailAccount[],
+  accountId: string,
+  renewDateStr: string | null,
+): EmailAccount[] {
+  const nextRenewIso = renewDateStr ? buildRenewIsoFromIstDate(renewDateStr) : null;
+  if (renewDateStr && !nextRenewIso) {
+    return accounts;
+  }
+  return accounts.map((acc) =>
+    acc.id === accountId ? { ...acc, renewAt: nextRenewIso } : acc,
+  );
+}
+
 export function getAccountStatus(account: EmailAccount, nowMs: number): AccountStatus {
   const resetMs = Date.parse(account.resetAt);
   if (!Number.isNaN(resetMs) && resetMs - nowMs <= 0) {
@@ -308,6 +381,13 @@ export function detectNewlyTriggeredResets(
   });
 }
 
+export function isRenewDue(account: EmailAccount, nowMs: number): boolean {
+  if (!account.renewAt) return false;
+  const renewMs = Date.parse(account.renewAt);
+  if (Number.isNaN(renewMs)) return false;
+  return nowMs >= renewMs;
+}
+
 export function processDueResets(
   accounts: EmailAccount[],
   mastersById: Record<string, MasterGroup>,
@@ -317,17 +397,75 @@ export function processDueResets(
   newAlerts: ResetAlert[];
   didChange: boolean;
 } {
-  const dueAccounts = detectNewlyTriggeredResets(accounts, nowMs);
-  if (dueAccounts.length === 0) {
-    return { nextAccounts: accounts, newAlerts: [], didChange: false };
-  }
-
   const triggeredIso = new Date(nowMs).toISOString();
-  const dueIds = new Set(dueAccounts.map((a) => a.id));
   const newAlerts: ResetAlert[] = [];
+  let didChange = false;
 
-  for (const acc of dueAccounts) {
-    if (acc.alertEnabled !== false) {
+  const nextAccounts = accounts.map((acc) => {
+    const renewDue = isRenewDue(acc, nowMs);
+    const resetMs = Date.parse(acc.resetAt);
+    const dailyResetDue =
+      !Number.isNaN(resetMs) && nowMs >= resetMs && !acc.notifiedAt;
+
+    if (!renewDue && !dailyResetDue) {
+      return acc;
+    }
+
+    didChange = true;
+    const alertsOn = acc.alertEnabled !== false;
+    const nextResetAt =
+      !Number.isNaN(resetMs) && nowMs >= resetMs
+        ? advanceToNextDailyIstReset(acc.resetAt, nowMs)
+        : acc.resetAt;
+
+    if (renewDue) {
+      // Scheduled Renew date arrived: clear Limit End (or Done) back to Assigned so the
+      // account automatically returns to the active list and Project Time Reset!
+      const restoredAssignment: AssignmentStatus =
+        acc.assignment === 'limit_end' || acc.assignment === 'done'
+          ? 'assigned'
+          : (acc.assignment ?? 'assigned');
+
+      if (alertsOn) {
+        newAlerts.push({
+          id: generateId('alert'),
+          accountId: acc.id,
+          masterName: mastersById[acc.masterId]?.name ?? 'Unassigned',
+          taskName: acc.taskName,
+          email: acc.email,
+          triggeredAt: triggeredIso,
+          read: false,
+          reason: 'renew',
+        });
+      }
+
+      return {
+        ...acc,
+        assignment: restoredAssignment,
+        renewAt: null,
+        lastResetAt: alertsOn ? triggeredIso : null,
+        resetAt: nextResetAt,
+        notifiedAt: null,
+      };
+    }
+
+    // Daily IST reset arrived. If this account is in Limit End with a future Renew date,
+    // roll the daily timer quietly without showing a premature Limit Reset alert.
+    const hasFutureRenew =
+      acc.assignment === 'limit_end' &&
+      Boolean(acc.renewAt) &&
+      !Number.isNaN(Date.parse(acc.renewAt!)) &&
+      Date.parse(acc.renewAt!) > nowMs;
+
+    if (hasFutureRenew) {
+      return {
+        ...acc,
+        resetAt: nextResetAt,
+        notifiedAt: null,
+      };
+    }
+
+    if (alertsOn) {
       newAlerts.push({
         id: generateId('alert'),
         accountId: acc.id,
@@ -336,22 +474,21 @@ export function processDueResets(
         email: acc.email,
         triggeredAt: triggeredIso,
         read: false,
+        reason: 'daily',
       });
     }
-  }
 
-  const nextAccounts = accounts.map((acc) => {
-    if (!dueIds.has(acc.id)) {
-      return acc;
-    }
-    const alertsOn = acc.alertEnabled !== false;
     return {
       ...acc,
       lastResetAt: alertsOn ? triggeredIso : null,
-      resetAt: advanceToNextDailyIstReset(acc.resetAt, nowMs),
+      resetAt: nextResetAt,
       notifiedAt: null,
     };
   });
+
+  if (!didChange) {
+    return { nextAccounts: accounts, newAlerts: [], didChange: false };
+  }
 
   return {
     nextAccounts,
@@ -998,6 +1135,10 @@ export function parseWorkspaceBackup(
       linkGroupId,
       linkColor,
       resetAt: nextResetAt,
+      renewAt:
+        typeof a.renewAt === 'string' && !Number.isNaN(Date.parse(a.renewAt))
+          ? a.renewAt
+          : null,
       lastResetAt:
         typeof a.lastResetAt === 'string' && !Number.isNaN(Date.parse(a.lastResetAt))
           ? a.lastResetAt
@@ -1033,6 +1174,7 @@ export function parseWorkspaceBackup(
             email: al.email,
             triggeredAt: al.triggeredAt,
             read: Boolean(al.read),
+            reason: al.reason === 'renew' || al.reason === 'daily' ? al.reason : undefined,
           });
         }
       }

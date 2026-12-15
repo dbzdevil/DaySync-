@@ -59,7 +59,7 @@ export const QuickAddPanel: React.FC<QuickAddPanelProps> = ({
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [remindMe, setRemindMe] = useState(false);
   const [reminderTime, setReminderTime] = useState('');
-  const [repeatDaily, setRepeatDaily] = useState(true);
+  const [repeatDaily, setRepeatDaily] = useState(false);
   const [notes, setNotes] = useState('');
   const [prefillSourceLabel, setPrefillSourceLabel] = useState<string | null>(null);
   const [justLoaded, setJustLoaded] = useState(false);
@@ -225,6 +225,7 @@ export const QuickAddPanel: React.FC<QuickAddPanelProps> = ({
     setEmail('');
     setReminderTime('');
     setRemindMe(false);
+    setRepeatDaily(false);
     setNotes('');
     setPrefillSourceLabel(null);
     setSelectedAccent('auto');

@@ -3,13 +3,16 @@ import {
   ArrowRight,
   CalendarCheck,
   CalendarPlus,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
+  Copy,
   KeyRound,
   Timer,
 } from 'lucide-react';
 import type { EmailAccount } from '../types/account';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { formatCountdown, formatFixedDailyIstClock } from '../utils/resetLogic';
 import type { VaultPulseItem } from '../utils/unifiedSync';
 
@@ -25,6 +28,7 @@ interface VaultPulseCardProps {
   onDismissResetReady: (accountId: string) => void;
   onSendToTasks: (account: EmailAccount, masterName: string) => void;
   onFocusLinkedTaskByEmail: (email: string) => void;
+  onEmailCopied?: (email: string) => void;
 }
 
 export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
@@ -39,12 +43,25 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
   onDismissResetReady,
   onSendToTasks,
   onFocusLinkedTaskByEmail,
+  onEmailCopied,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const DEFAULT_VISIBLE = 4;
   const hasMore = items.length > DEFAULT_VISIBLE;
   const visibleItems = expanded ? items : items.slice(0, DEFAULT_VISIBLE);
   const hiddenCount = Math.max(0, items.length - DEFAULT_VISIBLE);
+
+  const handleCopyEmail = async (account: EmailAccount) => {
+    const ok = await copyTextToClipboard(account.email);
+    if (ok) {
+      setCopiedId(account.id);
+      onEmailCopied?.(account.email);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === account.id ? null : prev));
+      }, 1500);
+    }
+  };
 
   const handlePointerMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -106,7 +123,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
       ) : (
         <ul
           className={`divide-y divide-white/[0.06] ${
-            expanded ? 'max-h-[340px] overflow-y-auto overscroll-contain' : ''
+            expanded ? 'max-h-[340px] overflow-y-auto overscroll-contain apple-scroll-area' : ''
           }`}
           aria-label="Project Time Reset schedule"
         >
@@ -115,6 +132,7 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
             const dailyClock = formatFixedDailyIstClock(account.resetAt);
             const normalizedEmail = account.email.trim().toLowerCase();
             const isLinked = linkedTaskEmails.has(normalizedEmail);
+            const isCopied = copiedId === account.id;
 
             return (
               <li
@@ -125,19 +143,44 @@ export const VaultPulseCard: React.FC<VaultPulseCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onJumpToVaultEmail(account.email)}
-                    className="block w-full text-left group focus-visible:outline-2 focus-visible:outline-[#7279FF] rounded cursor-pointer"
+                    title={`Open ${account.taskName} in Email Vault`}
+                    className="block max-w-full text-left group focus-visible:outline-2 focus-visible:outline-[#7279FF] rounded cursor-pointer"
                   >
                     <p className="text-[13px] font-semibold text-white group-hover:text-[#C8CEFF] transition-colors truncate">
                       {account.taskName}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-400 flex items-center gap-1.5 min-w-0">
-                      <span className="text-slate-300/80 shrink-0">{masterName}</span>
-                      <span aria-hidden="true" className="text-slate-600">
-                        ·
-                      </span>
-                      <span className="truncate font-mono text-[10.5px]">{account.email}</span>
-                    </p>
                   </button>
+                  <div className="mt-0.5 text-[11px] text-slate-400 flex items-center gap-1.5 min-w-0">
+                    <span className="text-slate-300/80 shrink-0">{masterName}</span>
+                    <span aria-hidden="true" className="text-slate-600">
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="vault-pulse-copy-email"
+                      onClick={() => handleCopyEmail(account)}
+                      title={`Copy ${account.email}`}
+                      aria-label={`Copy email ${account.email}`}
+                      className={`inline-flex items-center gap-1 min-w-0 max-w-full font-mono text-[10.5px] rounded transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7279FF] ${
+                        isCopied
+                          ? 'text-emerald-300 font-medium'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="truncate">{account.email}</span>
+                      {isCopied ? (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-sans font-medium text-emerald-300 shrink-0">
+                          <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Copied</span>
+                        </span>
+                      ) : (
+                        <Copy
+                          className="w-3 h-3 text-slate-500 hover:text-slate-200 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">

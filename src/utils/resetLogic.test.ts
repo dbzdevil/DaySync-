@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   advanceToNextDailyIstReset,
   buildIsoFromIstParts,
+  buildRenewIsoFromIstDate,
   computeNextDailyIstOccurrence,
   computeResetTimestampFromOffset,
   createDefaultSeedData,
@@ -16,9 +17,11 @@ import {
   formatIstClockDateTime,
   formatIstCompactClock,
   formatIstTime12h,
+  formatRenewDateLabel,
   getAccountStatus,
   getIstInputParts,
   getMasterSummaries,
+  getRenewIstDateStr,
   linkAccountsInMaster,
   moveAccountStepInMaster,
   moveMasterStep,
@@ -28,6 +31,7 @@ import {
   reorderAccountInMaster,
   reorderMasters,
   serializeWorkspaceBackup,
+  setAccountRenewDate,
   toggleAccountAlertEnabled,
   toggleAccountMarkedRed,
   unlinkAccount,
@@ -490,6 +494,87 @@ test('partitionLimitEndAccounts separates limit_end emails into one unified grou
   assert.equal(activeAccounts.length, mutated.length - 2);
   assert.equal(activeAccounts.some((a) => a.assignment === 'limit_end'), false);
 });
+
+test('Renew date schedules limit renewal on any account and auto-restores Limit End accounts back to active when due', () => {
+  const { masters, accounts } = createDefaultSeedData(BASE_NOW);
+  const mastersById: Record<string, MasterGroup> = Object.fromEntries(
+    masters.map((m) => [m.id, m]),
+  );
+
+  // BASE_NOW is 2026-11-16 12:00 PM IST
+  const limitEndAcc: EmailAccount = {
+    ...accounts[2],
+    id: 'acc_limit_renew',
+    assignment: 'limit_end',
+    resetAt: new Date(BASE_NOW - 1000).toISOString(), // daily timer already passed
+    lastResetAt: null,
+    notifiedAt: null,
+    alertEnabled: true,
+  };
+  const activeDoneAcc: EmailAccount = {
+    ...accounts[5],
+    id: 'acc_done_renew',
+    assignment: 'done',
+    resetAt: new Date(BASE_NOW + 6 * 3600_000).toISOString(),
+    lastResetAt: null,
+    notifiedAt: null,
+    alertEnabled: true,
+  };
+
+  // Set future Renew date: 2026-11-20 IST
+  const scheduled = setAccountRenewDate([limitEndAcc, activeDoneAcc], 'acc_limit_renew', '2026-11-20');
+  const scheduledBoth = setAccountRenewDate(scheduled, 'acc_done_renew', '2026-11-20');
+
+  assert.equal(getRenewIstDateStr(scheduledBoth[0].renewAt), '2026-11-20');
+  assert.equal(formatRenewDateLabel(scheduledBoth[0].renewAt!, BASE_NOW), 'Nov 20');
+
+  // Before 2026-11-20: daily timer rolls quietly, account stays in Limit End with no premature alert
+  const beforeRenew = processDueResets(scheduledBoth, mastersById, BASE_NOW);
+  assert.equal(beforeRenew.nextAccounts[0].assignment, 'limit_end');
+  assert.equal(getRenewIstDateStr(beforeRenew.nextAccounts[0].renewAt), '2026-11-20');
+  assert.equal(beforeRenew.newAlerts.length, 0);
+  assert.equal(partitionLimitEndAccounts(beforeRenew.nextAccounts).limitEndAccounts.length, 1);
+
+  // Backup round-trip preserves renewAt
+  const backupJson = serializeWorkspaceBackup(
+    {
+      masters,
+      accounts: beforeRenew.nextAccounts,
+      alerts: [],
+      prefs: { soundEnabled: false, desktopAlertsEnabled: false },
+    },
+    BASE_NOW,
+  );
+  const restored = parseWorkspaceBackup(backupJson, BASE_NOW);
+  assert.equal(restored.ok, true);
+  if (restored.ok) {
+    assert.equal(getRenewIstDateStr(restored.data.accounts[0].renewAt), '2026-11-20');
+  }
+
+  // Once 2026-11-20 12:00 AM IST arrives, BOTH accounts renew automatically:
+  // Limit End account exits Limit End back to 'assigned' and becomes visible in activeAccounts!
+  const renewMomentMs = Date.parse(buildRenewIsoFromIstDate('2026-11-20')!);
+  const afterRenew = processDueResets(beforeRenew.nextAccounts, mastersById, renewMomentMs);
+
+  assert.equal(afterRenew.didChange, true);
+  assert.equal(afterRenew.nextAccounts[0].assignment, 'assigned');
+  assert.equal(afterRenew.nextAccounts[0].renewAt, null);
+  assert.equal(getAccountStatus(afterRenew.nextAccounts[0], renewMomentMs), 'reset_ready');
+  assert.equal(partitionLimitEndAccounts(afterRenew.nextAccounts).limitEndAccounts.length, 0);
+  assert.equal(partitionLimitEndAccounts(afterRenew.nextAccounts).activeAccounts.length, 2);
+
+  // Works on non-Limit End accounts too (done -> assigned + Limit Reset badge)
+  assert.equal(afterRenew.nextAccounts[1].assignment, 'assigned');
+  assert.equal(afterRenew.nextAccounts[1].renewAt, null);
+  assert.equal(getAccountStatus(afterRenew.nextAccounts[1], renewMomentMs), 'reset_ready');
+  assert.equal(afterRenew.newAlerts.length, 2);
+  assert.equal(afterRenew.newAlerts[0].reason, 'renew');
+
+  // Clearing renew date sets renewAt to null
+  const cleared = setAccountRenewDate(scheduledBoth, 'acc_limit_renew', null);
+  assert.equal(cleared[0].renewAt, null);
+});
+
 
 
 

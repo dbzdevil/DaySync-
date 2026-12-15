@@ -3,6 +3,7 @@ import {
   Bell,
   BellOff,
   CalendarCheck,
+  CalendarClock,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -30,7 +31,10 @@ import {
   formatCountdown,
   formatFixedDailyIstClock,
   formatIstClockDateTime,
+  formatRenewDateLabel,
   getAccountStatus,
+  getIstTodayAndTomorrow,
+  getRenewIstDateStr,
   partitionLimitEndAccounts,
 } from '../utils/resetLogic';
 import { IstTimePicker } from './IstTimePicker';
@@ -120,6 +124,7 @@ interface MasterGroupCardProps {
     resetAt: string;
   }) => void;
   onChangeAssignment: (accountId: string, assignment: AssignmentStatus) => void;
+  onSetRenewDate: (accountId: string, renewDateStr: string | null) => void;
   onRenameMaster: (master: MasterGroup) => void;
   onDeleteMaster: (masterId: string) => void;
   onEditAccount: (account: EmailAccount) => void;
@@ -154,6 +159,7 @@ export function MasterGroupCard({
   onCycleLinkColor,
   onAddEmailToMaster,
   onChangeAssignment,
+  onSetRenewDate,
   onRenameMaster,
   onDeleteMaster,
   onEditAccount,
@@ -179,12 +185,50 @@ export function MasterGroupCard({
   const [linkSourceId, setLinkSourceId] = useState<string | null>(null);
   const [hoveredLinkGroupId, setHoveredLinkGroupId] = useState<string | null>(null);
   const [limitEndOpen, setLimitEndOpen] = useState(false);
+  const [renewEditorAccountId, setRenewEditorAccountId] = useState<string | null>(null);
+  const [renewDateInput, setRenewDateInput] = useState('');
 
   const { activeAccounts, limitEndAccounts } = partitionLimitEndAccounts(accounts);
   const limitEndExpanded = forceExpandLimitEnd || limitEndOpen;
   const limitEndReadyCount = limitEndAccounts.filter(
     (a) => getAccountStatus(a, nowMs) === 'reset_ready'
   ).length;
+
+  const earliestLimitEndRenewIso = limitEndAccounts.reduce<string | null>((earliest, acc) => {
+    if (!acc.renewAt) return earliest;
+    const ms = Date.parse(acc.renewAt);
+    if (Number.isNaN(ms)) return earliest;
+    if (!earliest || ms < Date.parse(earliest)) {
+      return acc.renewAt;
+    }
+    return earliest;
+  }, null);
+
+  const openRenewEditor = (account: EmailAccount) => {
+    if (renewEditorAccountId === account.id) {
+      setRenewEditorAccountId(null);
+      setRenewDateInput('');
+      return;
+    }
+    const existingDate = getRenewIstDateStr(account.renewAt);
+    const { tomorrowStr } = getIstTodayAndTomorrow(nowMs);
+    setRenewEditorAccountId(account.id);
+    setRenewDateInput(existingDate || tomorrowStr);
+  };
+
+  const handleSaveRenewDate = (accountId: string, e: FormEvent) => {
+    e.preventDefault();
+    if (!renewDateInput.trim()) return;
+    onSetRenewDate(accountId, renewDateInput.trim());
+    setRenewEditorAccountId(null);
+    setRenewDateInput('');
+  };
+
+  const handleClearRenewDate = (accountId: string) => {
+    onSetRenewDate(accountId, null);
+    setRenewEditorAccountId(null);
+    setRenewDateInput('');
+  };
 
   const readyCount = accounts.filter(
     (a) => getAccountStatus(a, nowMs) === 'reset_ready'
@@ -962,6 +1006,40 @@ export function MasterGroupCard({
 
                     {/* Compact Secondary Row Tools */}
                     <div className="flex items-center gap-0.5 pl-1 border-l border-white/[0.08]">
+                      {(() => {
+                        const renewLabel = account.renewAt
+                          ? formatRenewDateLabel(account.renewAt, nowMs)
+                          : '';
+                        const isRenewEditorOpen = renewEditorAccountId === account.id;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => openRenewEditor(account)}
+                            aria-expanded={isRenewEditorOpen}
+                            aria-label={
+                              renewLabel
+                                ? `Edit renew date (${renewLabel}) for '${account.email}'`
+                                : `Set renew date for '${account.email}'`
+                            }
+                            title={
+                              renewLabel
+                                ? `Renews ${renewLabel} (IST) — click to edit or clear`
+                                : 'Renew date — set when limit resets again'
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                              renewLabel
+                                ? 'h-6 px-1.5 border bg-amber-500/16 border-amber-400/40 text-amber-200 hover:bg-amber-500/25 text-[10.5px] font-mono tabular-nums'
+                                : isRenewEditorOpen
+                                  ? 'p-1.5 text-amber-200 bg-amber-500/18'
+                                  : 'p-1.5 text-slate-500 hover:text-amber-300 hover:bg-amber-500/10'
+                            }`}
+                          >
+                            <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {renewLabel && <span>{renewLabel}</span>}
+                          </button>
+                        );
+                      })()}
+
                       <button
                         type="button"
                         role="checkbox"
@@ -1044,6 +1122,61 @@ export function MasterGroupCard({
                     </div>
                   </div>
                 </div>
+
+                {/* Inline Renew Date Picker Strip */}
+                {renewEditorAccountId === account.id && (
+                  <form
+                    onSubmit={(e) => handleSaveRenewDate(account.id, e)}
+                    className="mt-3 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                      <label
+                        htmlFor={`renew-date-${account.id}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 whitespace-nowrap"
+                      >
+                        <CalendarClock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                        <span>Limit renew date</span>
+                      </label>
+                      <input
+                        id={`renew-date-${account.id}`}
+                        type="date"
+                        required
+                        value={renewDateInput}
+                        onChange={(e) => setRenewDateInput(e.target.value)}
+                        aria-label={`Renew date for '${account.email}'`}
+                        className="h-8 px-2.5 text-xs font-mono text-white apple-input border border-amber-400/35 rounded-lg focus:outline-none focus:border-amber-300 [color-scheme:dark]"
+                      />
+                      <span className="text-[11px] text-slate-400">
+                        Auto-resets limit on this date (IST)
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {account.renewAt && (
+                        <button
+                          type="button"
+                          onClick={() => handleClearRenewDate(account.id)}
+                          className="h-7 px-2.5 text-xs font-medium text-rose-200 hover:text-white bg-rose-500/12 hover:bg-rose-500/22 border border-rose-400/30 rounded-lg transition-colors cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setRenewEditorAccountId(null)}
+                        className="h-7 px-2.5 text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="h-7 px-3 text-xs font-semibold text-white apple-btn-primary rounded-lg transition-colors cursor-pointer"
+                      >
+                        Save Date
+                      </button>
+                    </div>
+                  </form>
+                )}
               </li>
             );
           })}
@@ -1078,6 +1211,11 @@ export function MasterGroupCard({
               {limitEndReadyCount > 0 && (
                 <span className="text-xs font-mono tabular-nums text-emerald-300 font-semibold">
                   · {limitEndReadyCount} ready
+                </span>
+              )}
+              {earliestLimitEndRenewIso && (
+                <span className="text-xs font-mono tabular-nums text-amber-200/90 font-medium">
+                  · Next renew {formatRenewDateLabel(earliestLimitEndRenewIso, nowMs)}
                 </span>
               )}
             </div>
@@ -1263,6 +1401,40 @@ export function MasterGroupCard({
                         )}
 
                         <div className="flex items-center gap-0.5 pl-1 border-l border-rose-400/20">
+                          {(() => {
+                            const renewLabel = account.renewAt
+                              ? formatRenewDateLabel(account.renewAt, nowMs)
+                              : '';
+                            const isRenewEditorOpen = renewEditorAccountId === account.id;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => openRenewEditor(account)}
+                                aria-expanded={isRenewEditorOpen}
+                                aria-label={
+                                  renewLabel
+                                    ? `Edit renew date (${renewLabel}) for '${account.email}'`
+                                    : `Set renew date for '${account.email}'`
+                                }
+                                title={
+                                  renewLabel
+                                    ? `Auto-restores from Limit End on ${renewLabel} (IST) — click to edit`
+                                    : 'Renew date — auto-restores from Limit End when date arrives'
+                                }
+                                className={`inline-flex items-center gap-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                                  renewLabel
+                                    ? 'h-6 px-1.5 border bg-amber-500/20 border-amber-400/45 text-amber-100 hover:bg-amber-500/30 text-[10.5px] font-mono tabular-nums'
+                                    : isRenewEditorOpen
+                                      ? 'p-1.5 text-amber-200 bg-amber-500/20'
+                                      : 'p-1.5 text-rose-200/75 hover:text-amber-200 hover:bg-amber-500/15'
+                                }`}
+                              >
+                                <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                {renewLabel && <span>{renewLabel}</span>}
+                              </button>
+                            );
+                          })()}
+
                           <button
                             type="button"
                             onClick={() => onToggleAlertEnabled(account.id)}
@@ -1304,6 +1476,61 @@ export function MasterGroupCard({
                         </div>
                       </div>
                     </div>
+
+                    {/* Inline Renew Date Picker Strip inside Limit End drawer */}
+                    {renewEditorAccountId === account.id && (
+                      <form
+                        onSubmit={(e) => handleSaveRenewDate(account.id, e)}
+                        className="px-4 sm:px-6 pb-3.5 pt-2.5 border-t border-rose-400/20 bg-black/20 flex flex-wrap items-center justify-between gap-2.5"
+                      >
+                        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                          <label
+                            htmlFor={`renew-date-${account.id}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 whitespace-nowrap"
+                          >
+                            <CalendarClock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                            <span>Limit renew date</span>
+                          </label>
+                          <input
+                            id={`renew-date-${account.id}`}
+                            type="date"
+                            required
+                            value={renewDateInput}
+                            onChange={(e) => setRenewDateInput(e.target.value)}
+                            aria-label={`Renew date for '${account.email}'`}
+                            className="h-8 px-2.5 text-xs font-mono text-white apple-input border border-amber-400/40 rounded-lg focus:outline-none focus:border-amber-300 [color-scheme:dark]"
+                          />
+                          <span className="text-[11px] text-rose-100/75">
+                            Limit End clears automatically on this date &amp; account becomes visible again
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {account.renewAt && (
+                            <button
+                              type="button"
+                              onClick={() => handleClearRenewDate(account.id)}
+                              className="h-7 px-2.5 text-xs font-medium text-rose-200 hover:text-white bg-rose-500/15 hover:bg-rose-500/28 border border-rose-400/35 rounded-lg transition-colors cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setRenewEditorAccountId(null)}
+                            className="h-7 px-2.5 text-xs font-medium text-rose-100/80 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="h-7 px-3 text-xs font-semibold text-white apple-btn-primary rounded-lg transition-colors cursor-pointer"
+                          >
+                            Save Date
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </li>
                 );
               })}

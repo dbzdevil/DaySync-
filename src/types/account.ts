@@ -25,6 +25,7 @@ export interface EmailAccount {
   linkGroupId?: string | null;
   linkColor?: LinkColorKey | null;
   resetAt: string;
+  renewAt?: string | null;
   lastResetAt?: string | null;
   notifiedAt?: string | null;
   acknowledgedAt?: string | null;
@@ -39,6 +40,7 @@ export interface ResetAlert {
   email: string;
   triggeredAt: string;
   read: boolean;
+  reason?: 'daily' | 'renew';
 }
 
 export type AccountStatus = 'reset_ready' | 'due_soon' | 'waiting';

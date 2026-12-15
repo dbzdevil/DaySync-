@@ -135,7 +135,7 @@ export const SyncJsonColumn: React.FC<SyncJsonColumnProps> = ({
               Sync &amp; Backup
             </h2>
             <p className="text-[11px] text-slate-400 truncate">
-              Unified backup for Tasks + Email Vault
+              Full backup: Tasks, Emails, Masters, Alerts &amp; Settings
             </p>
           </div>
         </div>
@@ -234,10 +234,11 @@ export const SyncJsonColumn: React.FC<SyncJsonColumnProps> = ({
             <button
               type="button"
               onClick={onExportJson}
-              className="inline-flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold text-slate-200 apple-input hover:bg-white/[0.07] border border-white/[0.12] rounded-xl transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#7279FF]"
+              title="Export everything: all tasks, masters, emails, renew dates, alerts & settings"
+              className="inline-flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold text-slate-200 apple-input hover:bg-white/[0.07] border border-white/[0.12] rounded-xl transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#7279FF] cursor-pointer"
             >
               <ArrowDownToLine className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
-              Export JSON
+              Export All
             </button>
           </div>
 

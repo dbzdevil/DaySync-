@@ -1,6 +1,6 @@
 import type { EmailAccount, MasterGroup, ResetAlert } from '../types/account';
 import type { AppSettings, EmailTimeEntry, Task } from '../types/task';
-import { getLocalDateKey, resetDailyTasksForNewDay } from './taskLogic';
+import { getLocalDateKey } from './taskLogic';
 
 const STORAGE_KEYS = {
   tasks: 'dayvault_tasks_v1',
@@ -39,8 +39,8 @@ export interface UnifiedInitialState {
 export function createEmptySettings(todayKey: string = getLocalDateKey()): AppSettings {
   return {
     savedEmail: '',
-    pushEnabled: true,
-    soundEnabled: true,
+    pushEnabled: false,
+    soundEnabled: false,
     lastActiveDate: todayKey,
     syncUrl: '',
     autoSyncMinutes: 0,
@@ -127,12 +127,8 @@ export function loadUnifiedInitialState(): UnifiedInitialState {
       window.localStorage.setItem(STORAGE_KEYS.cleanPublishV1, '1');
     }
 
-    let didAutoReset = false;
-    if (parsedSettings.lastActiveDate && parsedSettings.lastActiveDate !== todayKey) {
-      tasks = resetDailyTasksForNewDay(tasks, todayKey);
-      didAutoReset = true;
-    }
-
+    // Never auto-unmark completed tasks when reopening the app on a new day.
+    // Completed tasks stay marked done until the user explicitly unchecks or resets them.
     return {
       tasks,
       settings: { ...parsedSettings, lastActiveDate: todayKey },
@@ -140,7 +136,7 @@ export function loadUnifiedInitialState(): UnifiedInitialState {
       masters,
       accounts,
       resetAlerts,
-      didAutoReset,
+      didAutoReset: false,
     };
   } catch {
     return {

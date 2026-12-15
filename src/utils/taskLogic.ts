@@ -290,6 +290,10 @@ export function createTask(
 }
 
 export function isTaskForToday(task: Task, todayKey: string = getLocalDateKey()): boolean {
+  if (task.completed && task.completedAt) {
+    const completedDate = getLocalDateKey(new Date(task.completedAt));
+    if (completedDate < todayKey) return false;
+  }
   if (task.repeatDaily) return true;
   if (!task.dueDate) return true;
   return task.dueDate <= todayKey;

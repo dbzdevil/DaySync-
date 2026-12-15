@@ -474,3 +474,65 @@ test('extended priorities sort by weight and filter cleanly', () => {
   );
 });
 
+test('tasks completed on previous days stay completed and do not reappear in Today view', () => {
+  const completedYesterday = {
+    ...createTask(
+      {
+        title: 'Already finished task',
+        email: '',
+        priority: 'high',
+        dueDate: '2026-12-07',
+        reminderTime: '10:00',
+        repeatDaily: true,
+        notes: '',
+      },
+      'done-old',
+      new Date('2026-12-07T08:00:00Z')
+    ),
+    completed: true,
+    completedAt: '2026-12-07T15:30:00.000Z',
+  };
+  const completedToday = {
+    ...createTask(
+      {
+        title: 'Finished today task',
+        email: '',
+        priority: 'medium',
+        dueDate: '2026-12-14',
+        reminderTime: '',
+        repeatDaily: false,
+        notes: '',
+      },
+      'done-today',
+      new Date('2026-12-14T08:00:00Z')
+    ),
+    completed: true,
+    completedAt: '2026-12-14T10:00:00.000Z',
+  };
+
+  const todayVisible = filterAndSortTasks([completedYesterday, completedToday], {
+    view: 'today',
+    priorityFilter: 'all',
+    searchQuery: '',
+    sortBy: 'priority',
+    todayKey: '2026-12-14',
+  });
+  assert.deepEqual(
+    todayVisible.map((t) => t.id),
+    ['done-today']
+  );
+
+  const completedTab = filterAndSortTasks([completedYesterday, completedToday], {
+    view: 'completed',
+    priorityFilter: 'all',
+    searchQuery: '',
+    sortBy: 'priority',
+    todayKey: '2026-12-14',
+  });
+  assert.deepEqual(
+    completedTab.map((t) => t.id).sort(),
+    ['done-old', 'done-today']
+  );
+});
+
+
