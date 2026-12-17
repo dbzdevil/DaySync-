@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addOneMonthIstDateStr,
   advanceToNextDailyIstReset,
   buildIsoFromIstParts,
   buildRenewIsoFromIstDate,
@@ -19,6 +20,7 @@ import {
   formatIstTime12h,
   formatRenewDateLabel,
   getAccountStatus,
+  getDefaultRenewIstDateStr,
   getIstInputParts,
   getMasterSummaries,
   getRenewIstDateStr,
@@ -574,6 +576,32 @@ test('Renew date schedules limit renewal on any account and auto-restores Limit 
   const cleared = setAccountRenewDate(scheduledBoth, 'acc_limit_renew', null);
   assert.equal(cleared[0].renewAt, null);
 });
+
+test('addOneMonthIstDateStr and getDefaultRenewIstDateStr default renew dates 1 month ahead with month-end clamping', () => {
+  // Dec 17, 2026 12:00 PM IST -> Jan 17, 2027
+  const dec17Ms = Date.parse('2026-12-17T06:30:00.000Z');
+  assert.equal(addOneMonthIstDateStr(dec17Ms), '2027-01-17');
+  assert.equal(
+    getDefaultRenewIstDateStr(new Date(dec17Ms).toISOString(), dec17Ms),
+    '2027-01-17',
+  );
+
+  // Added 3 days earlier (Dec 14) still anchors 1 month from added date (Jan 14, 2027)
+  const dec14Iso = '2026-12-14T08:00:00.000Z';
+  assert.equal(getDefaultRenewIstDateStr(dec14Iso, dec17Ms), '2027-01-14');
+
+  // Added > 1 month ago falls back to 1 month from today so date is never in the past
+  const oldAddedIso = '2026-09-10T08:00:00.000Z';
+  assert.equal(getDefaultRenewIstDateStr(oldAddedIso, dec17Ms), '2027-01-17');
+
+  // Jan 31 clamps cleanly to Feb 28 (non-leap) or Feb 29 (leap)
+  const jan31NonLeapMs = Date.parse('2027-01-31T06:30:00.000Z');
+  assert.equal(addOneMonthIstDateStr(jan31NonLeapMs), '2027-02-28');
+
+  const jan31LeapMs = Date.parse('2028-01-31T06:30:00.000Z');
+  assert.equal(addOneMonthIstDateStr(jan31LeapMs), '2028-02-29');
+});
+
 
 
 

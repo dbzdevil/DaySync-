@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import {
+  ArrowUpDown,
   Bell,
   BellOff,
   CalendarCheck,
@@ -27,13 +28,14 @@ import type {
   MasterGroup,
 } from '../types/account';
 import {
+  buildRenewIsoFromIstDate,
   computeNextDailyIstOccurrence,
   formatCountdown,
   formatFixedDailyIstClock,
   formatIstClockDateTime,
   formatRenewDateLabel,
   getAccountStatus,
-  getIstTodayAndTomorrow,
+  getDefaultRenewIstDateStr,
   getRenewIstDateStr,
   partitionLimitEndAccounts,
 } from '../utils/resetLogic';
@@ -185,10 +187,15 @@ export function MasterGroupCard({
   const [linkSourceId, setLinkSourceId] = useState<string | null>(null);
   const [hoveredLinkGroupId, setHoveredLinkGroupId] = useState<string | null>(null);
   const [limitEndOpen, setLimitEndOpen] = useState(false);
+  const [scrollOverride, setScrollOverride] = useState<'scroll' | 'full' | null>(null);
   const [renewEditorAccountId, setRenewEditorAccountId] = useState<string | null>(null);
   const [renewDateInput, setRenewDateInput] = useState('');
 
   const { activeAccounts, limitEndAccounts } = partitionLimitEndAccounts(accounts);
+  const isAutoScroll = activeAccounts.length > 5;
+  const isScrollEnabled =
+    activeAccounts.length >= 2 &&
+    (scrollOverride !== null ? scrollOverride === 'scroll' : isAutoScroll);
   const limitEndExpanded = forceExpandLimitEnd || limitEndOpen;
   const limitEndReadyCount = limitEndAccounts.filter(
     (a) => getAccountStatus(a, nowMs) === 'reset_ready'
@@ -211,9 +218,9 @@ export function MasterGroupCard({
       return;
     }
     const existingDate = getRenewIstDateStr(account.renewAt);
-    const { tomorrowStr } = getIstTodayAndTomorrow(nowMs);
+    const defaultNextMonthStr = getDefaultRenewIstDateStr(account.createdAt, nowMs);
     setRenewEditorAccountId(account.id);
-    setRenewDateInput(existingDate || tomorrowStr);
+    setRenewDateInput(existingDate || defaultNextMonthStr);
   };
 
   const handleSaveRenewDate = (accountId: string, e: FormEvent) => {
@@ -456,7 +463,7 @@ export function MasterGroupCard({
         draggable={canReorderMaster && !addingOpen}
         onDragStart={handleMasterDragStart}
         onDragEnd={onDragMasterEnd}
-        className="group flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.08]"
+        className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-center sm:justify-between sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-white/[0.08]"
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {canReorderMaster && (
@@ -470,11 +477,11 @@ export function MasterGroupCard({
               <GripVertical className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
             <h2 className="font-display text-[15.5px] sm:text-[17px] font-bold tracking-tight text-white truncate">
               {master.name}
             </h2>
-            <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums min-w-0 overflow-hidden">
+            <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 font-mono tabular-nums min-w-0">
               <span className="whitespace-nowrap shrink-0">
                 {totalInMaster} {totalInMaster === 1 ? 'email' : 'emails'}
               </span>
@@ -497,12 +504,9 @@ export function MasterGroupCard({
                     type="button"
                     onClick={() => setLimitEndOpen((prev) => !prev)}
                     title="Show or hide Limit End emails in this Master"
-                    className="text-rose-300 hover:text-rose-200 font-medium underline-offset-2 hover:underline cursor-pointer truncate"
+                    className="text-rose-300 hover:text-rose-200 font-medium underline-offset-2 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span className="sm:hidden">{limitEndAccounts.length} limit</span>
-                    <span className="hidden sm:inline">
-                      {limitEndAccounts.length} limit end
-                    </span>
+                    {limitEndAccounts.length} limit end
                   </button>
                 </>
               )}
@@ -511,6 +515,31 @@ export function MasterGroupCard({
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+          {activeAccounts.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setScrollOverride(isScrollEnabled ? 'full' : 'scroll')}
+              aria-pressed={isScrollEnabled}
+              aria-label={
+                isScrollEnabled
+                  ? `Expand full list for '${master.name}'`
+                  : `Enable compact scroll inside '${master.name}'`
+              }
+              title={
+                isScrollEnabled
+                  ? 'Master Scroll ON — click to show all without scrolling'
+                  : 'Scroll inside this Master card'
+              }
+              className={`hidden sm:inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-400 ${
+                isScrollEnabled
+                  ? 'bg-indigo-500/20 border border-indigo-400/45 text-indigo-100 hover:bg-indigo-500/30'
+                  : 'text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.1]'
+              }`}
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{isScrollEnabled ? 'Scroll On' : 'Scroll'}</span>
+            </button>
+          )}
           {activeAccounts.length >= 2 && (
             <button
               type="button"
@@ -565,6 +594,61 @@ export function MasterGroupCard({
               </>
             )}
           </button>
+        </div>
+
+        {/* Full-width Mobile Meta + Scroll Toggle Row (zero text clipping!) */}
+        <div className="sm:hidden col-span-2 flex items-center justify-between gap-2 pt-0.5 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-mono tabular-nums min-w-0 truncate">
+            <span className="whitespace-nowrap shrink-0">
+              {totalInMaster} {totalInMaster === 1 ? 'email' : 'emails'}
+            </span>
+            {readyCount > 0 && (
+              <>
+                <span aria-hidden="true" className="text-slate-600 shrink-0">
+                  ·
+                </span>
+                <span className="text-emerald-300 font-semibold whitespace-nowrap shrink-0">
+                  {readyCount} ready
+                </span>
+              </>
+            )}
+            {limitEndAccounts.length > 0 && (
+              <>
+                <span aria-hidden="true" className="text-slate-600 shrink-0">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLimitEndOpen((prev) => !prev)}
+                  title="Show or hide Limit End emails in this Master"
+                  className="text-rose-300 hover:text-rose-200 font-medium underline-offset-2 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {limitEndAccounts.length} limit end
+                </button>
+              </>
+            )}
+          </div>
+
+          {activeAccounts.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => setScrollOverride(isScrollEnabled ? 'full' : 'scroll')}
+              aria-pressed={isScrollEnabled}
+              aria-label={
+                isScrollEnabled
+                  ? `Expand full list for '${master.name}'`
+                  : `Scroll inside '${master.name}'`
+              }
+              className={`inline-flex items-center gap-1 h-6 px-2 rounded-lg text-[10.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isScrollEnabled
+                  ? 'bg-indigo-500/22 border border-indigo-400/45 text-indigo-100'
+                  : 'bg-white/[0.05] border border-white/[0.1] text-slate-300 hover:text-white'
+              }`}
+            >
+              <ArrowUpDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{isScrollEnabled ? 'Scroll On' : 'Scroll'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -704,7 +788,19 @@ export function MasterGroupCard({
           )}
         </div>
       ) : activeAccounts.length > 0 ? (
-        <ul className="divide-y divide-white/[0.06]">
+        <ul
+          data-testid="master-accounts-list"
+          data-scroll-enabled={isScrollEnabled ? 'true' : 'false'}
+          className={`divide-y divide-white/[0.06] ${
+            isScrollEnabled
+              ? `${
+                  activeAccounts.length > 5
+                    ? 'max-h-[340px] sm:max-h-[420px]'
+                    : 'max-h-[260px] sm:max-h-[320px]'
+                } overflow-y-auto overscroll-contain apple-scroll-area`
+              : ''
+          }`}
+        >
           {activeAccounts.map((account, idx) => {
             const status = getAccountStatus(account, nowMs);
             const countdown = formatCountdown(account.resetAt, nowMs);
@@ -1199,6 +1295,14 @@ export function MasterGroupCard({
                         aria-label={`Renew date for '${account.email}'`}
                         className="h-8 px-2.5 text-xs font-mono text-white apple-input border border-amber-400/35 rounded-lg focus:outline-none focus:border-amber-300 [color-scheme:dark]"
                       />
+                      {renewDateInput && (
+                        <span className="text-[11px] font-mono font-medium text-amber-200 bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 rounded-md whitespace-nowrap">
+                          {formatRenewDateLabel(
+                            buildRenewIsoFromIstDate(renewDateInput) ?? '',
+                            nowMs,
+                          )}
+                        </span>
+                      )}
                       <span className="text-[11px] text-slate-400">
                         Auto-resets limit on this date (IST)
                       </span>
@@ -1600,6 +1704,14 @@ export function MasterGroupCard({
                             aria-label={`Renew date for '${account.email}'`}
                             className="h-8 px-2.5 text-xs font-mono text-white apple-input border border-amber-400/40 rounded-lg focus:outline-none focus:border-amber-300 [color-scheme:dark]"
                           />
+                          {renewDateInput && (
+                            <span className="text-[11px] font-mono font-medium text-amber-100 bg-amber-500/20 border border-amber-400/35 px-2 py-0.5 rounded-md whitespace-nowrap">
+                              {formatRenewDateLabel(
+                                buildRenewIsoFromIstDate(renewDateInput) ?? '',
+                                nowMs,
+                              )}
+                            </span>
+                          )}
                           <span className="text-[11px] text-rose-100/75">
                             Limit End clears automatically on this date &amp; account becomes visible again
                           </span>

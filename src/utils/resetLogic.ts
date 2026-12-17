@@ -269,6 +269,53 @@ export function getRenewIstDateStr(renewAt?: string | null): string {
 }
 
 /**
+ * Computes an IST calendar date string (YYYY-MM-DD) exactly 1 calendar month ahead
+ * from the given anchor timestamp (clamping month-end days like Jan 31 -> Feb 28/29).
+ */
+export function addOneMonthIstDateStr(
+  anchorMsOrIso: number | string = Date.now(),
+): string {
+  const parsed =
+    typeof anchorMsOrIso === 'number' ? anchorMsOrIso : Date.parse(anchorMsOrIso);
+  const ms = Number.isNaN(parsed) ? Date.now() : parsed;
+  const shifted = getShiftedIstDate(ms);
+  const year = shifted.getUTCFullYear();
+  const month = shifted.getUTCMonth();
+  const day = shifted.getUTCDate();
+
+  const totalMonths = month + 1;
+  const targetYear = year + Math.floor(totalMonths / 12);
+  const targetMonth = totalMonths % 12;
+  const daysInTargetMonth = new Date(
+    Date.UTC(targetYear, targetMonth + 1, 0),
+  ).getUTCDate();
+  const targetDay = Math.min(day, daysInTargetMonth);
+
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(
+    targetDay,
+  ).padStart(2, '0')}`;
+}
+
+/**
+ * Returns the default Renew Date (YYYY-MM-DD IST) when adding/editing a renew date:
+ * 1 month after the email's added date (`createdAt`), falling back to 1 month from
+ * today if that date has already passed.
+ */
+export function getDefaultRenewIstDateStr(
+  createdAtIso?: string | null,
+  nowMs: number = Date.now(),
+): string {
+  const todayStr = getIstDateStr(nowMs);
+  if (createdAtIso && !Number.isNaN(Date.parse(createdAtIso))) {
+    const candidate = addOneMonthIstDateStr(createdAtIso);
+    if (candidate > todayStr) {
+      return candidate;
+    }
+  }
+  return addOneMonthIstDateStr(nowMs);
+}
+
+/**
  * Formats a scheduled renewAt date into a compact human-readable label (e.g. "Dec 20", "Tomorrow").
  */
 export function formatRenewDateLabel(

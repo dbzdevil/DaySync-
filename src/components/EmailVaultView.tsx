@@ -1,7 +1,16 @@
-import React, { type ChangeEvent, useMemo, useRef } from 'react';
+import React, {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   KeyRound,
   Plus,
@@ -124,6 +133,33 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
   headerActions,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const masterTabsRef = useRef<HTMLDivElement>(null);
+  const [canScrollMasterLeft, setCanScrollMasterLeft] = useState(false);
+  const [canScrollMasterRight, setCanScrollMasterRight] = useState(false);
+
+  const updateMasterTabScroll = useCallback(() => {
+    const el = masterTabsRef.current;
+    if (!el) {
+      setCanScrollMasterLeft(false);
+      setCanScrollMasterRight(false);
+      return;
+    }
+    setCanScrollMasterLeft(el.scrollLeft > 4);
+    setCanScrollMasterRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateMasterTabScroll();
+    const handleResize = () => updateMasterTabScroll();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [updateMasterTabScroll, masters.length, accounts.length]);
+
+  const scrollMasterTabsBy = (delta: number) => {
+    const el = masterTabsRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -269,52 +305,83 @@ export const EmailVaultView: React.FC<EmailVaultViewProps> = ({
       {/* Master Filter Row + Compact Search, Backup Icons & Status Filter */}
       <div className="space-y-2.5 sm:space-y-3">
         {masters.length > 1 && (
-          <div
-            role="tablist"
-            aria-label="Filter by Master Group"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedMasterFilter === 'all'}
-              onClick={() => onSelectMasterFilter('all')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                selectedMasterFilter === 'all'
-                  ? 'apple-segment-active text-white'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
-              }`}
+          <div className="flex items-center gap-1 min-w-0">
+            {canScrollMasterLeft && (
+              <button
+                type="button"
+                onClick={() => scrollMasterTabsBy(-180)}
+                aria-label="Scroll Masters left"
+                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-white apple-btn-glass shrink-0 cursor-pointer"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <div
+              ref={masterTabsRef}
+              onScroll={updateMasterTabScroll}
+              role="tablist"
+              aria-label="Filter by Master Group"
+              className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth pb-0.5 min-w-0"
             >
-              All
-              <span className="hidden sm:inline"> Masters</span>
-              <span className="ml-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                {accounts.length}
-              </span>
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedMasterFilter === 'all'}
+                onClick={() => onSelectMasterFilter('all')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  selectedMasterFilter === 'all'
+                    ? 'apple-segment-active text-white'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
+                }`}
+              >
+                All
+                <span className="hidden sm:inline"> Masters</span>
+                <span className="ml-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                  {accounts.length}
+                </span>
+              </button>
 
-            {masters.map((master) => {
-              const count = accounts.filter((a) => a.masterId === master.id).length;
-              const active = selectedMasterFilter === master.id;
-              return (
-                <button
-                  key={master.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectMasterFilter(master.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'apple-segment-active text-white'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
-                  }`}
-                >
-                  {master.name}
-                  <span className="ml-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
+              {masters.map((master) => {
+                const count = accounts.filter((a) => a.masterId === master.id).length;
+                const active = selectedMasterFilter === master.id;
+                return (
+                  <button
+                    key={master.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={(e) => {
+                      onSelectMasterFilter(master.id);
+                      e.currentTarget.scrollIntoView({
+                        behavior: 'smooth',
+                        inline: 'nearest',
+                        block: 'nearest',
+                      });
+                    }}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'apple-segment-active text-white'
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
+                    }`}
+                  >
+                    {master.name}
+                    <span className="ml-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {canScrollMasterRight && (
+              <button
+                type="button"
+                onClick={() => scrollMasterTabsBy(180)}
+                aria-label="Scroll Masters right"
+                className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-white apple-btn-glass shrink-0 cursor-pointer"
+              >
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
 

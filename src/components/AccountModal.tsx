@@ -2,8 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { AssignmentStatus, EmailAccount, MasterGroup } from '../types/account';
 import {
+  addOneMonthIstDateStr,
   buildRenewIsoFromIstDate,
   computeNextDailyIstOccurrence,
+  formatRenewDateLabel,
+  getDefaultRenewIstDateStr,
   getRenewIstDateStr,
 } from '../utils/resetLogic';
 import { IstTimePicker } from './IstTimePicker';
@@ -62,7 +65,7 @@ export function AccountModal({
       setAssignment('assigned');
       setAlertEnabled(true);
       setResetIso(computeNextDailyIstOccurrence(7, 0, 'PM', Date.now()));
-      setRenewDateStr('');
+      setRenewDateStr(addOneMonthIstDateStr(Date.now()));
     }
   }, [open, editingAccount, masters]);
 
@@ -231,13 +234,32 @@ export function AccountModal({
               >
                 Limit Renew Date (Optional)
               </label>
-              {renewDateStr && (
+              {renewDateStr ? (
                 <button
                   type="button"
                   onClick={() => setRenewDateStr('')}
                   className="text-[11px] font-medium text-rose-300 hover:text-rose-200 cursor-pointer"
                 >
                   Clear date
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRenewDateStr(
+                      getDefaultRenewIstDateStr(editingAccount?.createdAt, Date.now()),
+                    )
+                  }
+                  className="text-[11px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
+                >
+                  +1 mo (
+                  {formatRenewDateLabel(
+                    buildRenewIsoFromIstDate(
+                      getDefaultRenewIstDateStr(editingAccount?.createdAt, Date.now()),
+                    ) ?? '',
+                    Date.now(),
+                  )}
+                  )
                 </button>
               )}
             </div>
